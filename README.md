@@ -123,7 +123,7 @@ Windows 側のキャプチャツールとの取り決め。**1行 = 1試合**の
     "umbra": { "result": "lose", "progress": 50.0, "k": 16, "d": 18, "a": 49 }
   },
   "players": [
-    { "team": "astra", "job": "SGE", "name": "Kinako Mochi", "world": "Tiamat", "tier": "ダイヤモンド",
+    { "team": "astra", "job": "SGE", "name": "Muxwex Oxbramble", "world": "Tiamat", "tier": "ダイヤモンド",
       "k": 3, "d": 2, "a": 14, "dmg": 1490909, "taken": 1357536, "heal": 2951730, "crystal": "2:38", "self": true }
   ],
   "src": "cap_20260922_211403.png"
