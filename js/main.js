@@ -458,10 +458,10 @@ function renderGroups(matches) {
   const streaks = groupBy(matches, (m) => streakKey(streakOf.get(m))).sort((a, b) => a.key - b.key);
   const streakLabel = (k) => STREAK_LABELS[k];
   winRateBars($('#streak-chart'), streaks, streakLabel, '直前の勝敗別');
-  fill($('#streak-table'), groupTable(streaks, '直前', streakLabel));
+  fill($('#streak-table'), groupTable(streaks, '直前の流れ', streakLabel));
 }
 
-const STREAK_LABELS = ['その日の最初', '連勝中', '勝ちの後', '負けの後', '連敗中']; // 連勝中・連敗中 = 直前まで 2 試合以上続いている
+const STREAK_LABELS = ['その日の 1 戦目', '2 連勝以上', '1 勝', '1 敗', '2 連敗以上'];
 const HOUR_SPAN = 3;
 function hourLabel(band) {
   const from = (DAY_CUTOFF_HOURS + band * HOUR_SPAN) % 24;
