@@ -554,8 +554,12 @@ tr.clickable { cursor: pointer; }
   background: var(--page);
   color: var(--text);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.18);
+  /* 窓の中を端までスクロールしきっても、続きのホイールを後ろのページに渡さない */
+  overscroll-behavior: contain;
 }
 .dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+/* 窓が開いているあいだは、後ろのページを動かさない（スクロールバーの幅は残して、横にずれないようにする） */
+html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .dialog-body { padding: 24px; }
 
 /* 見出しは上に貼り付けて、長い表を見ているあいだも「どの試合・誰か」と閉じるボタンが見えるように */
