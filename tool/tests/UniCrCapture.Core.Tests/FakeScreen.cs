@@ -76,9 +76,24 @@ public sealed class FakeScreen : IPixelSource
         public bool NoLoseWord { get; init; }
         public string AstraKda { get; init; } = "K:18 D:16 A:54";
         public string UmbraKda { get; init; } = "K:16 D:18 A:49";
+        /// <summary>並べ替えに使っている列（総与ダメージ量）の見出しが光っていて読めない。</summary>
+        public bool SortedColumnUnreadable { get; init; }
+        /// <summary>表の左にパーティ一覧があり、その行が表の行と行のあいだの高さに並ぶ。</summary>
+        public bool PartyListOnTheLeft { get; init; }
+        /// <summary>2行目は K / D / A と移送時間が読めず、数字が3つしか残らない。</summary>
+        public bool ThinSecondRow { get; init; }
+        /// <summary>
+        /// 名前の左にジョブのアイコン（暗い四角）を置き、そのさらに左に、アイコンより幅の広い暗いチャット欄を置く。
+        /// IconNoiseRows 行目までは、アイコンが文字として読まれた語（Ww）が名前の前に付く。
+        /// </summary>
+        public bool IconsAndDarkChatOnTheLeft { get; init; }
+        public int IconNoiseRows { get; init; }
     }
 
     // 表の K / D / A 列の横位置（見出しと各行で同じ）
+    /// <summary>ジョブのアイコンの左端（表の中の位置）。</summary>
+    public const double IconX = 17;
+
     private const double KX = 494, DX = 533, AX = 569, HeaderY = 170, FirstRowY = 202, RowStep = 32;
 
     /// <summary>
@@ -111,7 +126,7 @@ public sealed class FakeScreen : IPixelSource
         var s = new FakeScreen();
         const double h = 16;
         // チャットを置くときは、その幅だけ表を右にずらす（実際の画面でも、表の左にチャットがある）
-        s._tableAt = opt.ChatOnTheLeft ? 420 : 0;
+        s._tableAt = opt.ChatOnTheLeft || opt.PartyListOnTheLeft || opt.IconsAndDarkChatOnTheLeft ? 420 : 0;
 
         // ---- 上のバナー ----
         // チーム欄の下地。赤寄り / 青寄りのどちらがどちらの隊かは、この色から決まる
@@ -156,7 +171,7 @@ public sealed class FakeScreen : IPixelSource
             s.Latin("D", DX, hy, 9, 13);
             s.Latin("A", AX + 3, hy, 9, 13);
         }
-        s.Japanese(opt.MisreadLongVowel ? "総与ダメ一ジ量" : "総与ダメージ量", 625, hy, 13);
+        if (!opt.SortedColumnUnreadable) s.Japanese(opt.MisreadLongVowel ? "総与ダメ一ジ量" : "総与ダメージ量", 625, hy, 13);
         s.Japanese("総被ダメージ量", 764, hy, 13);
         s.Japanese("総与ヒール量", 910, hy, 13);
         s.Japanese("移送時間", 1040, hy, 13);
@@ -167,6 +182,12 @@ public sealed class FakeScreen : IPixelSource
             var p = players[i];
             var y = FirstRowY + i * RowStep;
             if (opt.NoiseFromJobIcons) s.Latin("回", 10, y, 14, 16);
+            if (opt.IconsAndDarkChatOnTheLeft)
+            {
+                // アイコン：名前の 30 画素左から 24 画素の暗い四角（色のある暗い画素）
+                s._panels.Add((s._tableAt + IconX, y - 5, s._tableAt + IconX + 24, y + 21, ((byte)70, (byte)50, (byte)40)));
+                if (i < opt.IconNoiseRows) s.Latin("Ww", 26, y, 16, 16);
+            }
             // 名前の色は、上のチーム欄と同じ側の色になる
             var warmText = ((byte)215, (byte)95, (byte)55);
             var coolText = ((byte)40, (byte)70, (byte)170);
@@ -182,7 +203,7 @@ public sealed class FakeScreen : IPixelSource
             var worldX = 270.0;
             s.Word(p.World, ref worldX, y, 8.5, h, opt.MisreadR, null);
             s.Japanese(p.Tier, 380, y, h); // 階級の文字は K の列まで届かない（実際の画面と同じ）
-            var noKda = opt.DropKdaInLaterRows && i >= 5;
+            var noKda = (opt.DropKdaInLaterRows && i >= 5) || (opt.ThinSecondRow && i == 1);
             if (!opt.DropKdValues && !noKda)
             {
                 s.Latin(p.K.ToString(), KX, y, 9, h);
@@ -192,7 +213,7 @@ public sealed class FakeScreen : IPixelSource
             s.Number(p.Dmg, 637, y, opt.SplitNumbersAtComma);
             s.Number(p.Taken, 777, y, opt.SplitNumbersAtComma);
             s.Number(p.Heal, 917, y, opt.SplitNumbersAtComma);
-            s.Latin(opt.DotInClock ? p.Crystal.Replace(':', '.') : p.Crystal, 1047, y, 40, h);
+            if (!(opt.ThinSecondRow && i == 1)) s.Latin(opt.DotInClock ? p.Crystal.Replace(':', '.') : p.Crystal, 1047, y, 40, h);
             if (p.Self) s._highlight = (y - 8, y + h + 8);
         }
 
@@ -210,6 +231,15 @@ public sealed class FakeScreen : IPixelSource
                     s.Outside("よろしくお願いします"[c].ToString(), 235 + c * cw, y, cw, 12);
             }
         }
+
+        // ---- 表の左のパーティ一覧（行と行のあいだの高さに並ぶ） ----
+        if (opt.PartyListOnTheLeft)
+            for (var i = 0; i < 5; i++)
+                s.Outside(players[i].Name.Replace(" ", ""), 300, FirstRowY + RowStep / 2 + i * RowStep * 1.1, 90, 13);
+
+        // ---- 表の左の暗いチャット欄（アイコンを探す範囲にかかる、アイコンより幅の広い暗いところ） ----
+        if (opt.IconsAndDarkChatOnTheLeft)
+            s._panels.Add((s._tableAt + IconX - 34, FirstRowY - 10, s._tableAt + IconX - 4, FirstRowY + RowStep * 10, ((byte)60, (byte)45, (byte)70)));
 
         // ---- 表の下 ----
         s.Japanese("キャラクター名の表示をネームプレート設定に依存させる", 52, 537, 13);

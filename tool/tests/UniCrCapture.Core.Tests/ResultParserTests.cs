@@ -348,6 +348,113 @@ public class ResultParserTests
         Assert.Contains("ダイヤモンド", json); // 日本語はエスケープしない
         Assert.DoesNotContain("\n", json);
     }
+
+    // ---------- 友達の画面で読めなかったもの ----------
+
+    /// <summary>
+    /// 実際に起きた読み違い：見出しの「アンブラ」が「ノンフラ」と読まれ（濁点が落ちて、1字違う）、
+    /// 1字違いまでしか許していなかったので勝敗が決まらず、試合ごと読めなかった。
+    /// </summary>
+    [Fact]
+    public void ReadsTheWinnerFromTheHeadlineEvenWhenItsDakutenAndALetterAreMisread()
+    {
+        var r = Parse(FakeScreen.Build(opt: new FakeScreen.Options { Headline = "ノンフラ", NoWinWord = true, NoLoseWord = true }));
+
+        Assert.True(r.Success, string.Join("\n", r.Errors));
+        Assert.Equal("lose", r.Match!.Teams["astra"].Result);
+        Assert.Equal("win", r.Match.Teams["umbra"].Result);
+    }
+
+    /// <summary>
+    /// 並べ替えに使っている列の見出しは光っていて読めない。1字違いまで許して探していたので、
+    /// 「総与ダメージ量」がとなりの「総被ダメージ量」に当たり、K から右の列がひとつずつずれていた。
+    /// </summary>
+    [Fact]
+    public void DoesNotTakeTheNeighbouringHeaderForTheSortedColumn()
+    {
+        var r = Parse(FakeScreen.Build(opt: new FakeScreen.Options { SortedColumnUnreadable = true }));
+
+        Assert.True(r.Success, string.Join("\n", r.Errors));
+        Assert.Empty(r.Warnings);
+        Assert.Equal(FakeScreen.RealMatch().Select(e => (e.K, e.D, e.A, e.Dmg, e.Taken)),
+            r.Match!.Players.Select(p => (p.K, p.D, p.A, p.Dmg, p.Taken)));
+    }
+
+    /// <summary>
+    /// 表の左のパーティ一覧の行が、表の行と行のあいだに並ぶ。表の外の字しかない行まで「表から離れた行」と数えていたので、
+    /// 数字が3つしか読めない行（K / D / A と移送時間が落ちた行）のあとで、表が終わったことになっていた（1 行しか読めない）。
+    /// </summary>
+    [Fact]
+    public void KeepsReadingRowsPastThePartyListBetweenThem()
+    {
+        var r = Parse(FakeScreen.Build(opt: new FakeScreen.Options { PartyListOnTheLeft = true, ThinSecondRow = true }));
+
+        Assert.True(r.Success, string.Join("\n", r.Errors));
+        Assert.Equal(FakeScreen.RealMatch().Select(e => e.Name), r.Match!.Players.Select(p => p.Name));
+    }
+
+    /// <summary>
+    /// 「キャラクター名の表示をネームプレート設定に依存させる」で略してあると、姓や名が頭文字だけになる（Frigg V.）。
+    /// 1字の語は捨てていたので、頭文字が消え、名前の前に付いたアイコンの読み違い（Ww）も残っていた。
+    /// </summary>
+    [Fact]
+    public void KeepsTheInitialsOfAbbreviatedNames()
+    {
+        var players = FakeScreen.RealMatch();
+        players[0] = players[0] with { Name = "Ww Zorqa P." }; // アイコンの読み違いが前に付く
+        players[1] = players[1] with { Name = "Y. Vex" };       // 名のほうを略す
+        players[3] = players[3] with { Name = "B. W." };        // 両方を略す
+        var r = Parse(FakeScreen.Build(players));
+
+        Assert.True(r.Success, string.Join("\n", r.Errors));
+        Assert.Equal("Zorqa P.", r.Match!.Players[0].Name);
+        Assert.Equal("Y. Vex", r.Match.Players[1].Name);
+        Assert.Equal("B. W.", r.Match.Players[3].Name);
+    }
+
+    /// <summary>
+    /// 表の左に暗いチャット欄が重なっていると、アイコンを探す範囲の中で、そちらがいちばん大きな暗い四角になる。
+    /// いちばん大きい四角を採っていたので、チャット欄をアイコンとして読み、全員のジョブが取れなかった。
+    /// 名前の前にアイコンの読み違い（Ww）が付いた行が多いと、名前の左端もアイコンの上にずれていた。
+    /// </summary>
+    [Fact]
+    public void FindsTheJobIconNextToTheNameRatherThanTheDarkChatFurtherLeft()
+    {
+        var screen = FakeScreen.Build(opt: new FakeScreen.Options { IconsAndDarkChatOnTheLeft = true, IconNoiseRows = 6 });
+        var r = Parse(screen);
+
+        Assert.True(r.Success, string.Join("\n", r.Errors));
+        Assert.Equal(10, r.JobIconAreas.Count);
+        Assert.All(r.JobIconAreas, a =>
+        {
+            Assert.NotNull(a);
+            Assert.InRange(a!.Value.X, 420 + FakeScreen.IconX - 1, 420 + FakeScreen.IconX + 1);
+        });
+        Assert.Equal(FakeScreen.RealMatch().Select(e => e.Name), r.Match!.Players.Select(p => p.Name));
+    }
+
+    /// <summary>ワールド名は知っている名前に寄せる（Ifrit が Lfrit と読まれた）。知らない名前はそのまま。</summary>
+    [Fact]
+    public void SnapsMisreadWorldNamesToKnownWorlds()
+    {
+        var players = FakeScreen.RealMatch();
+        players[0] = players[0] with { World = "Lfrit" };
+        players[1] = players[1] with { World = "Zzyzxland" };
+        var r = Parse(FakeScreen.Build(players));
+
+        Assert.True(r.Success, string.Join("\n", r.Errors));
+        Assert.Equal("Ifrit", r.Match!.Players[0].World);
+        Assert.Equal("Zzyzxland", r.Match.Players[1].World);
+    }
+
+    /// <summary>「シルバー」が「シ丿レヾー」と読まれる（ル が2字に割れ、バ が ヾ になる）。</summary>
+    [Theory]
+    [InlineData("シ丿レヾー")]
+    [InlineData("シ)レバー")]
+    public void ReadsSilverEvenWhenItsLetterIsSplitInTwo(string misread)
+    {
+        Assert.Equal("シルバー", ResultParser.MatchTier(misread));
+    }
 }
 
 public class MapRotationTests

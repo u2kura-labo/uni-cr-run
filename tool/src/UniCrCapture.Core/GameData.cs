@@ -5,6 +5,18 @@ public static class GameData
 {
     public sealed record Job(string Code, string Name, string Role);
 
+    /// <summary>
+    /// 日本のデータセンター（Elemental・Gaia・Mana・Meteor）のワールド。
+    /// 読んだワールド名がこれに近ければ直す（Ifrit が Lfrit と読まれるなど）。ここにない名前はそのまま残す。
+    /// </summary>
+    public static readonly IReadOnlyList<string> Worlds = new[]
+    {
+        "Aegis", "Atomos", "Carbuncle", "Garuda", "Gungnir", "Kujata", "Tonberry", "Typhon",
+        "Alexander", "Bahamut", "Durandal", "Fenrir", "Ifrit", "Ridill", "Tiamat", "Ultima",
+        "Anima", "Asura", "Chocobo", "Hades", "Ixion", "Masamune", "Pandaemonium", "Titan",
+        "Belias", "Mandragora", "Ramuh", "Shinryu", "Unicorn", "Valefor", "Yojimbo", "Zeromus",
+    };
+
     public static readonly IReadOnlyList<Job> Jobs = new Job[]
     {
         new("PLD", "ナイト", "タンク"), new("WAR", "戦士", "タンク"), new("DRK", "暗黒騎士", "タンク"), new("GNB", "ガンブレイカー", "タンク"),

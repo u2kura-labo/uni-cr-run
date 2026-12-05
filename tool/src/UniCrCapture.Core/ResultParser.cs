@@ -73,7 +73,7 @@ public static partial class ResultParser
 
         // ---------- 4. プレイヤー ----------
         // ジョブのアイコンは、名前のすぐ左に並ぶ四角
-        var nameLeft = NameLeft(rows.Select(r => (IReadOnlyList<OcrWord>)r.NameWords));
+        var nameLeft = NameLeft(rows.Select(r => (IReadOnlyList<OcrWord>)r.NameWords), rowHeight);
         var knownIcons = JobIcons.WithBuiltIn(options.JobIcons);
         var players = new List<PlayerRecord>();
         var rowBands = new List<(double Top, double Bottom)>();
@@ -367,6 +367,19 @@ public static partial class ResultParser
                 var hit = TextLayout.Find(line, text);
                 if (hit is not null) centers[col] = hit.Value.CenterX;
             }
+            // 1字違いまで許して探すので、読めなかった見出しが、となりの似た見出しに当たることがある
+            // （並べ替えに使っている列の見出しは光っていて読めず、「総与ダメージ量」が「総被ダメージ量」に当たる）。
+            // 同じ場所に2つの列が当たったら、字がそのまま見つかったほうだけを残し、もう片方は後で補う。
+            var exactText = TextLayout.Normalize(line.Text);
+            foreach (var (a, textA) in Headers)
+            foreach (var (b, textB) in Headers)
+            {
+                if (a >= b || !centers.TryGetValue(a, out var ca) || !centers.TryGetValue(b, out var cb) || Math.Abs(ca - cb) > 1) continue;
+                var aExact = exactText.Contains(TextLayout.Normalize(textA), StringComparison.Ordinal);
+                var bExact = exactText.Contains(TextLayout.Normalize(textB), StringComparison.Ordinal);
+                if (!aExact) centers.Remove(a);
+                if (!bExact) centers.Remove(b);
+            }
             // 数字の列の見出しが2つ以上と、キャラクター名があれば表とみなす
             var numeric = new[] { Col.Dmg, Col.Taken, Col.Heal }.Count(centers.ContainsKey);
             if (numeric < 2 || !centers.ContainsKey(Col.Name)) continue;
@@ -461,7 +474,12 @@ public static partial class ResultParser
             // 読み直しの帯もそこまで届かない、という悪循環になっていた。
             var numericCols = new[] { Col.K, Col.D, Col.A, Col.Dmg, Col.Taken, Col.Heal, Col.Crystal };
             var filled = numericCols.Count(c => TextLayout.DigitsOnly(row.Joined(c)).Length > 0);
-            if (filled >= 4) rows.Add(row);
+            // 表の外の字しかない行（左のパーティ一覧・チャットなど）は、表の終わりの判定にも使わない。
+            // 使っていたため、表の行のあいだに一覧の行がはさまると、そこで表が終わったことになっていた。
+            if (row.Cells.Values.All(c => c.Count == 0)) continue;
+            // 名前とワールドがそろっていれば、数字の列は3つでも行とみなす（K/D/A と移送時間がまとめて落ちることがある）
+            var named = row.NameWords.Count > 0 && row.Cells[Col.World].Count > 0;
+            if (filled >= 4 || (filled >= 3 && named)) rows.Add(row);
             else if (rows.Count > 0 && line.CenterY - rows[^1].Bottom > rowHeight * 3) break; // 表の下の文字に着いた
             if (rows.Count == 10) break;
         }
@@ -531,6 +549,9 @@ public static partial class ResultParser
             // 小文字のすぐあとの大文字は、空白を読み落としたしるし
             // （FF14 の名前で大文字になるのは、先頭と ' - の次だけ）
             .SelectMany(p => LostSpace().Split(p))
+            // 「キャラクター名の表示をネームプレート設定に依存させる」で略してあると、姓や名が頭文字だけになる
+            // （Frigg V.）。1字の語は捨てていたので、Frigg だけになり、前に付いたアイコンの読み違いも残っていた
+            .Select(p => Initial().IsMatch(p) ? p[0] + "." : p)
             .Where(p => p.Length >= 2 && char.IsLetter(p[0]))
             .Select(FixCase)
             .ToList();
@@ -545,7 +566,14 @@ public static partial class ResultParser
     private static string CleanWorld(IReadOnlyList<OcrWord> words)
     {
         var s = WorldTrim().Replace(string.Concat(words.OrderBy(w => w.X).Select(w => Latin(w.Text))), "");
-        return s.Length == 0 ? "" : char.ToUpperInvariant(s[0]) + s[1..].ToLowerInvariant();
+        if (s.Length == 0) return "";
+        var world = char.ToUpperInvariant(s[0]) + s[1..].ToLowerInvariant();
+        // 知っているワールドに近ければそれにする（I と l、O と 0 などの読み違い）。
+        // 短い名前ほど取り違えやすいので、許す字数は長さに合わせる（5字で1字、8字で2字）
+        var near = GameData.Worlds
+            .Select(w => (World: w, D: TextLayout.Distance(w.ToLowerInvariant(), world.ToLowerInvariant())))
+            .OrderBy(x => x.D).First();
+        return near.D <= Math.Max(1, world.Length / 4) ? near.World : world;
     }
 
     /// <summary>
@@ -593,6 +621,9 @@ public static partial class ResultParser
     {
         var s = TextLayout.Normalize(raw);
         if (s.Length == 0) return null;
+        // 「シルバー」が「シ丿レヾー」と読まれる（ル が 丿 と レ の2字に割れ、バ が ヾ になる）。
+        // そのままだと3字違いになって当たらないので、形の似た読み違いを戻してから比べる
+        s = TierMisreads().Replace(s, "ル").Replace('ヾ', 'バ');
         string? best = null;
         var bestScore = int.MaxValue;
         foreach (var t in Tiers)
@@ -710,13 +741,19 @@ public static partial class ResultParser
             var text = line.Text;
             var at = text.IndexOf("勝利", StringComparison.Ordinal);
             if (at < 4) continue;
-            var head = text[..at];
-            var toAstra = Nearest(head, "アストラ");
-            var toUmbra = Nearest(head, "アンブラ");
-            if (toAstra == toUmbra || Math.Min(toAstra, toUmbra) > 1) continue;
+            var head = Unvoiced(text[..at]);
+            var toAstra = Nearest(head, Unvoiced("アストラ"));
+            var toUmbra = Nearest(head, Unvoiced("アンブラ"));
+            // 2つの名前は4字中2字しか違わないので、どちらかに2字以内で近く、もう片方より近ければ決める
+            // （実際に「アンブラ」が「ノンフラ」と読まれた。濁点を外すと「ノンフラ」と「アンフラ」で1字違い）
+            if (toAstra == toUmbra || Math.Min(toAstra, toUmbra) > 2) continue;
             return toAstra < toUmbra ? "win" : "lose";
         }
         return null;
+
+        // 濁点・半濁点は OCR が落としやすい（ブ → フ）ので、外してから比べる
+        static string Unvoiced(string s) => new string(s.Normalize(NormalizationForm.FormD)
+            .Where(c => c is not ('゙' or '゚')).ToArray()).Normalize(NormalizationForm.FormC);
 
         static int Nearest(string text, string name)
         {
@@ -781,7 +818,8 @@ public static partial class ResultParser
             if (arrow < 0) continue;
             string? Side(string s)
             {
-                var m = RankPattern().Match(s);
+                // 階級の名前の中の読み違い（シ丿レヾー）を先に戻す。戻さないと「)」などで名前が途切れて当たらない
+                var m = RankPattern().Match(TierMisreads().Replace(s, "ル").Replace('ヾ', 'バ'));
                 if (!m.Success) return null;
                 var tier = MatchTier(m.Groups[1].Value) ?? m.Groups[1].Value;
                 return tier + m.Groups[2].Value + m.Groups[3].Value;
@@ -933,7 +971,9 @@ public static partial class ResultParser
         for (var x = x0; x <= x1; x++)
         for (var y = y0; y <= y1; y++)
             if (Dark(x, y)) cols[x - x0]++;
-        if (LongestRun(cols, 3) is not { } across || across.End - across.Start + 1 < rowHeight) return null;
+        // 名前にいちばん近い暗い四角を採る。いちばん大きい四角を採っていたため、
+        // 表の左にチャット欄やパーティ一覧が重なっている画面では、そちらをアイコンと取り違えていた
+        if (RightmostRun(cols, 3, rowHeight) is not { } across) return null;
 
         var rows = new int[y1 - y0 + 1];
         for (var y = y0; y <= y1; y++)
@@ -945,6 +985,21 @@ public static partial class ResultParser
     }
 
     /// <summary>数が min 以上の所が、いちばん長く続いている区間（同じ長さなら後ろ）。なければ null。</summary>
+    /// <summary>counts が min 以上の続きのうち、長さが minLength 以上で、いちばん右にあるもの。</summary>
+    private static (int Start, int End)? RightmostRun(int[] counts, int min, double minLength)
+    {
+        var end = -1;
+        for (var i = counts.Length - 1; i >= -1; i--)
+        {
+            var on = i >= 0 && counts[i] >= min;
+            if (on && end < 0) end = i;
+            if (on || end < 0) continue;
+            if (end - i >= minLength) return (i + 1, end);
+            end = -1;
+        }
+        return null;
+    }
+
     private static (int Start, int End)? LongestRun(int[] counts, int min)
     {
         (int Start, int End)? best = null;
@@ -961,16 +1016,24 @@ public static partial class ResultParser
     }
 
     /// <summary>
-    /// 名前の列の左端。各行の名前のいちばん左の語の位置の、真ん中の値を使う。
+    /// 名前の列の左端。名前は全員おなじ位置から始まるので、いちばん多くの行で語が始まっている位置を採る。
     ///
-    /// ジョブのアイコンが文字として読まれ（「wm」など）、名前の語に混ざる行がある。
-    /// 全行のいちばん左を取ると、その 1 行のせいで左端がアイコンの上まで来てしまい、
-    /// アイコンを探す範囲がずれて、全員のジョブとロールが取れなくなる。
+    /// 名前の語には、ほかのものが混ざることがある：
+    /// ・ジョブのアイコンが文字として読まれたもの（「wm」など）。友達の画面では 10 行中 5 行に付いていた
+    /// ・表の左に重なったチャット欄の文字（列の左端ぎりぎりにはみ出す）
+    /// 各行のいちばん左の語の真ん中の値を使っていたため、それらに引っぱられて左端がアイコンより左に来て、
+    /// アイコンを探す範囲がずれ、全員のジョブとロールが取れなくなっていた。
     /// </summary>
-    private static double NameLeft(IEnumerable<IReadOnlyList<OcrWord>> nameWords)
+    private static double NameLeft(IEnumerable<IReadOnlyList<OcrWord>> nameWords, double rowHeight)
     {
-        var lefts = nameWords.Where(ws => ws.Count > 0).Select(ws => ws.Min(w => w.X)).OrderBy(x => x).ToList();
-        return lefts.Count == 0 ? double.NaN : lefts[lefts.Count / 2];
+        var rows = nameWords.Where(ws => ws.Count > 0).Select(ws => ws.Select(w => w.X).ToList()).ToList();
+        if (rows.Count == 0) return double.NaN;
+        var near = rowHeight * 0.6;
+        // 同じ数の行で始まっている位置が2つあれば、右のほう（名前の前に付く読み違いは左にある）
+        return rows.SelectMany(xs => xs)
+            .Select(x => (X: x, Rows: rows.Count(xs => xs.Any(o => Math.Abs(o - x) <= near))))
+            .OrderByDescending(c => c.Rows).ThenByDescending(c => c.X)
+            .First().X;
     }
 
     /// <summary>
@@ -1105,6 +1168,14 @@ public static partial class ResultParser
 
     [GeneratedRegex(@"[^A-Za-z'-]")]
     private static partial Regex NameTrim();
+
+    /// <summary>ル が2字に割れて読まれた形（丿レ・ノレ・)レ）。</summary>
+    [GeneratedRegex(@"[丿ノ)]レ")]
+    private static partial Regex TierMisreads();
+
+    /// <summary>略した名前の頭文字（V. の点は消えたあと。- と読み違えることもある）。</summary>
+    [GeneratedRegex(@"^[A-Z]-?$")]
+    private static partial Regex Initial();
 
     [GeneratedRegex(@"(?<=[a-z])(?=[A-Z])")]
     private static partial Regex LostSpace();
