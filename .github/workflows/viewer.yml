@@ -1,0 +1,22 @@
+# ビューア（GitHub Pages）の確認。
+# CSS・JS の URL に付けた中身のハッシュ（?v=…）が古いままだと、ブラウザが古いファイルを使い続けるので、
+# 付け忘れていたら失敗させる。直し方：node scripts/stamp.mjs を実行してコミットする。
+name: viewer
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'css/**', 'js/**', 'scripts/**', '.github/workflows/viewer.yml']
+  pull_request:
+    paths: ['index.html', 'css/**', 'js/**', 'scripts/**', '.github/workflows/viewer.yml']
+
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: ?v= が最新か
+        run: node scripts/stamp.mjs --check

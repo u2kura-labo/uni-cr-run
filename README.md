@@ -90,6 +90,8 @@ python3 -m http.server 8000
 
 静的ファイルだけなので、GitHub Pages / Cloudflare Pages やラボの k3s（nginx など）にそのまま置ける。
 
+**CSS・JS を変えたら、コミットの前に `node scripts/stamp.mjs` を実行する。** `index.html` の中の CSS・JS の URL に中身のハッシュ（`?v=…`）を付け直す。GitHub Pages はファイルを 10 分キャッシュしてよいと返すので、これがないと更新してもしばらく古い JS が使われ、新しい JS と古い JS が混ざって動かなくなることもある。付け忘れは CI（`.github/workflows/viewer.yml`）で失敗になる。
+
 ## ファイル構成
 
 | パス | 役割 |
@@ -102,6 +104,7 @@ python3 -m http.server 8000
 | `js/stats.js` | 集計（勝率、グループ別、同ジョブ比較） |
 | `js/charts.js` | SVG のグラフ |
 | `js/jobs.js` | ジョブの略称と日本語名 |
+| `scripts/stamp.mjs` | CSS・JS の URL に中身のハッシュを付ける（キャッシュ対策） |
 | `tool/` | キャプチャツール（Windows アプリ、C# / .NET 8） |
 | `sample/matches.sample.jsonl` | サンプル（架空の 40 人と当たるダミー 72 試合 + 実際のリザルト画面から読んだ 1 試合。実在のプレイヤー名は伏せてある） |
 
