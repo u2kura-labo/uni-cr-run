@@ -8,7 +8,7 @@ public class ResultParserTests
 {
     private static readonly DateTimeOffset At = new(2026, 9, 22, 21, 14, 3, TimeSpan.FromHours(9));
 
-    private static ParseResult Parse(FakeScreen screen, string? selfName = "Kinako Mochi", string? selfJob = null) =>
+    private static ParseResult Parse(FakeScreen screen, string? selfName = "Muxwex Oxbramble", string? selfJob = null) =>
         ResultParser.Parse(screen.Words, screen, new ParseOptions
         {
             SelfName = selfName,
@@ -61,7 +61,7 @@ public class ResultParserTests
     {
         var r = Parse(FakeScreen.Build(), selfName: null);
         Assert.True(r.Success, string.Join("\n", r.Errors));
-        Assert.Equal("Kinako Mochi", r.Match!.Players.Single(p => p.Self).Name);
+        Assert.Equal("Muxwex Oxbramble", r.Match!.Players.Single(p => p.Self).Name);
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class ResultParserTests
             FakeScreen.RealMatch().Select(p => p.A.ToString())).ToArray()));
 
         var reread = ResultParser.ReplaceArea(screen.Words, area!.Value, FakeScreen.KdaWords());
-        var second = ResultParser.Parse(reread, screen, new ParseOptions { SelfName = "Kinako Mochi", CapturedAt = At });
+        var second = ResultParser.Parse(reread, screen, new ParseOptions { SelfName = "Muxwex Oxbramble", CapturedAt = At });
 
         Assert.True(second.Success, string.Join("\n", second.Errors));
         Assert.Empty(second.Warnings);
@@ -150,7 +150,7 @@ public class ResultParserTests
         Assert.Empty(r.Warnings); // 自分の行も名前で見つかる（ハイライトに頼らない）
         var expected = FakeScreen.RealMatch();
         Assert.Equal(expected.Select(e => (e.Name, e.World)), r.Match!.Players.Select(p => (p.Name, p.World)));
-        Assert.True(r.Match.Players.Single(p => p.Self).Name == "Kinako Mochi");
+        Assert.True(r.Match.Players.Single(p => p.Self).Name == "Muxwex Oxbramble");
     }
 
     /// <summary>
@@ -161,13 +161,13 @@ public class ResultParserTests
     public void FixesNamesThatWereReadInAllCapitalsOrLostTheirSpace()
     {
         var players = FakeScreen.RealMatch();
-        players[0] = players[0] with { Name = "Maple CUSTARD" };  // Custard → CUSTARD
-        players[1] = players[1] with { Name = "YuzuPon" };        // Yuzu Pon → YuzuPon
+        players[0] = players[0] with { Name = "Zorqa PLUMTRAX" };  // Plumtrax → PLUMTRAX
+        players[1] = players[1] with { Name = "YqzoVex" };        // Yqzo Vex → YqzoVex
         var r = Parse(FakeScreen.Build(players));
 
         Assert.True(r.Success, string.Join("\n", r.Errors));
-        Assert.Equal("Maple Custard", r.Match!.Players[0].Name);
-        Assert.Equal("Yuzu Pon", r.Match.Players[1].Name);
+        Assert.Equal("Zorqa Plumtrax", r.Match!.Players[0].Name);
+        Assert.Equal("Yqzo Vex", r.Match.Players[1].Name);
     }
 
     /// <summary>
@@ -288,10 +288,10 @@ public class ResultParserTests
     [Fact]
     public void FallsBackToHighlightWithAWarningWhenTheSettingsNameIsNotInTheTable()
     {
-        var r = Parse(FakeScreen.Build(), selfName: "Someone Else");
+        var r = Parse(FakeScreen.Build(), selfName: "Zarnobb Elsewhere");
         Assert.True(r.Success, string.Join("\n", r.Errors));
-        Assert.Equal("Kinako Mochi", r.Match!.Players.Single(p => p.Self).Name);
-        Assert.Contains(r.Warnings, w => w.Contains("Someone Else"));
+        Assert.Equal("Muxwex Oxbramble", r.Match!.Players.Single(p => p.Self).Name);
+        Assert.Contains(r.Warnings, w => w.Contains("Zarnobb Elsewhere"));
     }
 
     [Fact]
@@ -299,9 +299,9 @@ public class ResultParserTests
     {
         var screen = FakeScreen.Build();
         // 画素なし（ハイライトで探せない）で、名前も合わない
-        var r = ResultParser.Parse(screen.Words, new NoHighlight(screen), new ParseOptions { SelfName = "Someone Else" });
+        var r = ResultParser.Parse(screen.Words, new NoHighlight(screen), new ParseOptions { SelfName = "Zarnobb Elsewhere" });
         Assert.False(r.Success);
-        Assert.Contains(r.Errors, e => e.Contains("Someone Else"));
+        Assert.Contains(r.Errors, e => e.Contains("Zarnobb Elsewhere"));
     }
 
     /// <summary>名前の色は見えるが、行のハイライトがない画面。</summary>
@@ -322,7 +322,7 @@ public class ResultParserTests
         var a = Parse(FakeScreen.Build()).Match!;
         var b = ResultParser.Parse(FakeScreen.Build().Words, FakeScreen.Build(), new ParseOptions
         {
-            SelfName = "Kinako Mochi",
+            SelfName = "Muxwex Oxbramble",
             CapturedAt = At.AddMinutes(1),
         }).Match!;
         Assert.Equal(a.Id, b.Id);
