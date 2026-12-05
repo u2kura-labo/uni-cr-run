@@ -432,6 +432,18 @@ function renderGroups(matches) {
   const tiers = byTier(matches);
   winRateBars($('#tier-chart'), tiers, tierLabel, 'ランク別');
   fill($('#tier-table'), groupTable(tiers, 'ランク', tierLabel));
+  // 時間帯：朝 5 時を 1 日の始まりにして 3 時間ずつ（深夜 2〜5 時が一番あと）。時刻の順に並べる
+  const hours = groupBy(matches, (m) => Math.floor(((new Date(m.time).getHours() - HOUR_START + 24) % 24) / HOUR_SPAN))
+    .sort((a, b) => a.key - b.key);
+  winRateBars($('#hour-chart'), hours, hourLabel, '時間帯別');
+  fill($('#hour-table'), groupTable(hours, '時間帯', hourLabel));
+}
+
+const HOUR_START = 5;
+const HOUR_SPAN = 3;
+function hourLabel(band) {
+  const from = (HOUR_START + band * HOUR_SPAN) % 24;
+  return `${from}〜${(from + HOUR_SPAN) % 24 || 24} 時`;
 }
 
 function renderPeers(matches) {
