@@ -111,7 +111,7 @@ const LOWER_IS_BETTER = new Set(['d']);
 // 比べる相手（同じ役割・同じ勝ち負け）がこれより少ないときは、役割で分けずに全員の中の位置にする（参考値）
 const MIN_ROLE_ROWS = 20;
 // 同じジョブ・同じ勝ち負けの記録がこれだけあれば、ジョブの中で比べる（足りなければ役割の中で比べる）
-export const MIN_JOB_ROWS = 20;
+export const MIN_JOB_ROWS = 15;
 
 export const ROLE_LABELS = { dps: 'DPS', healer: 'ヒーラー', tank: 'タンク', unknown: '全員' };
 
@@ -126,12 +126,17 @@ export function playerWon(m, p) {
 
 const outcomeOf = (m, p) => (playerWon(m, p) ? 'win' : 'lose');
 
-// 全試合・全プレイヤーの値を、ジョブ・役割（と全員）× 勝ち負けごとに並べておく
+// 全試合・全プレイヤーの値を、ジョブ・役割（と全員）× 勝ち負けごとに並べておく。
+//
+// 自分の行は入れない。自分は毎試合いるので、入れると比べる相手の大半が自分になり、
+// 「自分を自分と比べる」だけになる。とくに自分のジョブは、同じチームに同じジョブが入れないので、
+// 自分以外は必ず敵になり、自分の数字ばかりに偏る。比べる相手は、ほかのプレイヤーだけにする。
 export function buildDistribution(matches) {
   const groups = { jobs: {} };
   for (const role of ['dps', 'healer', 'tank', 'unknown']) groups[role] = { win: {}, lose: {} };
   for (const m of matches) {
     for (const p of m.players) {
+      if (p.self) continue;
       const role = roleGroup(p.job, p.role);
       const out = outcomeOf(m, p);
       const job = p.job ? (groups.jobs[p.job] ??= { win: {}, lose: {} }) : null;
