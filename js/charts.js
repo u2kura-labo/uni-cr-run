@@ -285,3 +285,63 @@ function roundedBarLeft(x, y, w, hgt) {
   if (w <= 0) return '';
   return `M${x + w},${y}H${x + r}A${r},${r} 0 0 0 ${x},${y + r}V${y + hgt - r}A${r},${r} 0 0 0 ${x + r},${y + hgt}H${x + w}Z`;
 }
+
+// 縦棒。左から右へ順番のあるカテゴリ（連敗 → 連勝など）を並べて、傾きを見せる。y は 0〜1 の割合。
+// rows: [{ label, short, sub, shortSub, value, valueLabel, few, tip }]
+//   sub：ラベルの下の小さい字（試合数など）。few：数が少ない棒を薄くする
+//   short / shortSub：幅が狭くてラベルが重なるときに使う短い書き方
+// opts: { ref, refLabel, refName, leftNote, rightNote, ariaLabel }
+//   refLabel / refName：基準線の右端の外に出す値と、その上の小さい名前（棒に重ならないように）
+export function columnChart(container, rows, opts = {}) {
+  const width = Math.max(container.clientWidth, 280);
+  const height = 240;
+  const notes = opts.leftNote || opts.rightNote ? 18 : 0;
+  const m = { top: 22, right: opts.refLabel ? 44 : 8, bottom: 40 + notes, left: 40 };
+  const iw = width - m.left - m.right;
+  const ih = height - m.top - m.bottom;
+  const band = iw / Math.max(1, rows.length);
+  const barW = Math.min(40, band * 0.62);
+  const narrow = band < 56;
+  const y = (v) => m.top + (1 - v) * ih;
+
+  const svg = s('svg', { width, height, viewBox: `0 0 ${width} ${height}`, class: 'chart', role: 'img', 'aria-label': opts.ariaLabel ?? '' });
+  for (const t of [0, 0.5, 1]) {
+    svg.append(
+      s('line', { x1: m.left, x2: m.left + iw, y1: y(t), y2: y(t), class: t === 0 ? 'axis' : 'grid' }),
+      s('text', { x: m.left - 8, y: y(t), class: 'tick', 'text-anchor': 'end', 'dominant-baseline': 'middle' }, `${t * 100}%`),
+    );
+  }
+  if (opts.ref != null) {
+    svg.append(s('line', { x1: m.left, x2: m.left + iw, y1: y(opts.ref), y2: y(opts.ref), class: 'ref' }));
+  }
+
+  rows.forEach((r, i) => {
+    const cx = m.left + band * i + band / 2;
+    const top = y(r.value ?? 0);
+    const g = s('g', { class: 'bar-row', tabindex: 0 });
+    g.append(
+      s('rect', { x: cx - band / 2, y: m.top, width: band, height: ih + 36, fill: 'transparent' }),
+      s('rect', { x: cx - barW / 2, y: top, width: barW, height: Math.max(0, y(0) - top), rx: 3, class: `bar${r.few ? ' few' : ''}` }),
+      s('text', { x: cx, y: top - 6, class: 'value-label', 'text-anchor': 'middle' }, r.valueLabel ?? ''),
+      s('text', { x: cx, y: y(0) + 16, class: 'cat-label', 'text-anchor': 'middle' }, narrow ? r.short ?? r.label : r.label),
+      s('text', { x: cx, y: y(0) + 31, class: 'tick', 'text-anchor': 'middle' }, (narrow ? r.shortSub ?? r.sub : r.sub) ?? ''),
+    );
+    const show = (e) => {
+      const rect = g.getBoundingClientRect();
+      showTooltip(e?.clientX ?? rect.left + band / 2, e?.clientY ?? rect.top, r.tip);
+    };
+    g.addEventListener('pointermove', show);
+    g.addEventListener('pointerleave', hideTooltip);
+    g.addEventListener('focus', () => show());
+    g.addEventListener('blur', hideTooltip);
+    svg.append(g);
+  });
+
+  if (opts.ref != null && opts.refLabel) {
+    svg.append(s('text', { x: m.left + iw + 6, y: y(opts.ref), class: 'end-label', 'dominant-baseline': 'middle' }, opts.refLabel));
+    if (opts.refName) svg.append(s('text', { x: m.left + iw + 6, y: y(opts.ref) - 15, class: 'ref-label', 'dominant-baseline': 'middle' }, opts.refName));
+  }
+  if (opts.leftNote) svg.append(s('text', { x: m.left, y: height - 4, class: 'tick' }, opts.leftNote));
+  if (opts.rightNote) svg.append(s('text', { x: m.left + iw, y: height - 4, class: 'tick', 'text-anchor': 'end' }, opts.rightNote));
+  container.replaceChildren(svg);
+}

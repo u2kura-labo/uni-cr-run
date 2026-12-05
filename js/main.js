@@ -8,7 +8,7 @@ import {
   expectedWinRate, luckOf, luckBalance,
   PERF_WEIGHTS, SCORE_PRIOR, ROLE_LABELS, WINRATE_PRIOR, MIN_JOB_ROWS,
 } from './stats.js';
-import { lineChart, barChart, divergingChart, showTooltip, hideTooltip } from './charts.js';
+import { lineChart, barChart, columnChart, divergingChart, showTooltip, hideTooltip } from './charts.js';
 import { jobName, roleGroup } from './jobs.js';
 import { h, fill } from './dom.js';
 import * as f from './format.js';
@@ -443,31 +443,68 @@ function renderGroups(matches) {
     .sort((a, b) => a.key - b.key);
   winRateBars($('#weekday-chart'), weekdays, weekdayLabel, '曜日別');
   fill($('#weekday-table'), groupTable(weekdays, '曜日', weekdayLabel));
-  // 直前の勝敗：同じ日の中で、直前まで何連勝・何連敗していたか（日が変わったら数え直す）
-  const streakOf = new Map();
-  let day = null;
-  let streak = 0; // +n = n 連勝中、-n = n 連敗中
-  for (const m of [...matches].sort((a, b) => a.time - b.time)) {
-    const d = playDay(m.time).key;
-    if (d !== day) { day = d; streak = 0; }
-    streakOf.set(m, streak);
-    const won = m.result === 'win';
-    streak = won ? Math.max(streak, 0) + 1 : Math.min(streak, 0) - 1;
-  }
-  // 0 = 初戦、1〜4 = 1 勝のあと〜4 連勝以上、5〜8 = 1 敗のあと〜4 連敗以上
-  const streakKey = (n) => (n === 0 ? 0 : n > 0 ? Math.min(n, STREAK_CAP) : STREAK_CAP + Math.min(-n, STREAK_CAP));
-  const streaks = groupBy(matches, (m) => streakKey(streakOf.get(m))).sort((a, b) => a.key - b.key);
-  const streakLabel = (k) => STREAK_LABELS[k];
-  winRateBars($('#streak-chart'), streaks, streakLabel, '直前の勝敗別');
-  fill($('#streak-table'), groupTable(streaks, '直前の流れ', streakLabel));
+  renderStreaks(matches);
 }
 
-const STREAK_CAP = 4;
-const STREAK_LABELS = [
-  '初戦',
-  '1 勝のあと', '2 連勝中', '3 連勝中', '4 連勝以上',
-  '1 敗のあと', '2 連敗中', '3 連敗中', '4 連敗以上',
-];
+// 直前の流れ：その試合の直前に何連勝・何連敗していたか。
+// 連戦（前の試合から 30 分以内）の中だけで数え、間が空いたら「初戦」から数え直す。
+// 左から右へ「連敗 → 初戦 → 連勝」と並べて、勝ちが続くほど勝率が下がるか（上がるか）を傾きで見せる。
+const STREAK_GAP_MIN = 30;
+const STREAK_CAP = 3;
+const STREAK_FEW = 5;
+function streakLabel(k) {
+  if (k === 0) return '初戦';
+  const n = Math.abs(k);
+  const word = k > 0 ? (n === 1 ? '勝' : '連勝') : (n === 1 ? '敗' : '連敗');
+  return `${n}${word}${n === STREAK_CAP ? '〜' : ''}`;
+}
+
+function renderStreaks(matches) {
+  const streakOf = new Map();
+  let prev = null;
+  let streak = 0; // +n = n 連勝中、-n = n 連敗中
+  for (const m of [...matches].sort((a, b) => a.time - b.time)) {
+    if (!prev || m.time - prev.time > STREAK_GAP_MIN * 60e3) streak = 0;
+    streakOf.set(m, Math.max(-STREAK_CAP, Math.min(STREAK_CAP, streak)));
+    streak = m.result === 'win' ? Math.max(streak, 0) + 1 : Math.min(streak, 0) - 1;
+    prev = m;
+  }
+  const groups = groupBy(matches, (m) => streakOf.get(m));
+  const byKey = new Map(groups.map((g) => [g.key, g]));
+  const rows = [];
+  for (let k = -STREAK_CAP; k <= STREAK_CAP; k++) {
+    const g = byKey.get(k);
+    const label = streakLabel(k);
+    const short = k === 0 ? '初戦' : `${Math.abs(k)}${k > 0 ? '勝' : '敗'}${Math.abs(k) === STREAK_CAP ? '〜' : ''}`;
+    rows.push(g
+      ? {
+        label,
+        short,
+        sub: `${g.n}試合`,
+        shortSub: String(g.n),
+        value: g.winRate,
+        valueLabel: f.pct(g.winRate),
+        few: g.n < STREAK_FEW,
+        tip: [
+          { value: f.pct(g.winRate), label: k === 0 ? '初戦の勝率' : `直前 ${label}のときの勝率` },
+          { value: `${g.wins} 勝 ${g.n - g.wins} 敗`, label: g.n < STREAK_FEW ? '試合が少ないので参考程度' : '' },
+        ],
+      }
+      : { label, short, sub: '0試合', shortSub: '0', value: 0, valueLabel: '', tip: [{ value: '—', label: 'まだ試合がありません' }] });
+  }
+  const all = summary(matches);
+  columnChart($('#streak-chart'), rows, {
+    ref: matches.length ? all.winRate : null,
+    refLabel: matches.length ? f.pct(all.winRate) : '',
+    refName: '全体',
+    leftNote: '← 負けが続いている',
+    rightNote: '勝ちが続いている →',
+    ariaLabel: '直前の連勝・連敗ごとの勝率',
+  });
+  const ordered = [...groups].sort((a, b) => a.key - b.key);
+  fill($('#streak-table'), groupTable(ordered, '直前', streakLabel));
+}
+
 const HOUR_SPAN = 3;
 function hourLabel(band) {
   const from = (DAY_CUTOFF_HOURS + band * HOUR_SPAN) % 24;
