@@ -67,11 +67,12 @@ internal sealed class CaptureService(AppSettings settings)
         var match = result.Match;
         var self = match.Players.First(p => p.Self);
 
-        // 自分の行はジョブが分かっているので、そのアイコンを覚える（次からは他の人の行でも見分けられる）
+        // アイコンから自分のジョブが読めなかったときだけ、設定のジョブとしてそのアイコンを覚える
+        // （21 ジョブ分の見本は最初から入っているので、ふつうは読める。新しいジョブが増えたときのため）
         var selfAt = match.Players.IndexOf(self);
-        if (!string.IsNullOrWhiteSpace(settings.SelfJob) && selfAt < result.JobIconAreas.Count
+        if (!result.SelfJobFromIcon && !string.IsNullOrWhiteSpace(settings.SelfJob) && selfAt < result.JobIconAreas.Count
             && result.JobIconAreas[selfAt] is { } selfIcon)
-            _jobIcons.Remember(settings.SelfJob, JobIcons.Signature(pixels, selfIcon));
+            _jobIcons.Remember(settings.SelfJob, JobIcons.Canonical(pixels, selfIcon));
 
         if (confirm is not null && !confirm(match, result.Warnings))
             return new Outcome(true, "登録しませんでした", new[] { "「登録しない」が選ばれました。" });

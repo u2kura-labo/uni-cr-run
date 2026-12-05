@@ -54,6 +54,56 @@ public class JobIconTests
     }
 
     [Fact]
+    public void FindsTheJobEvenWhenTheIconIsFoundAFewPixelsOff()
+    {
+        var screen = new Icons(1, 2, 1);
+        var known = new Dictionary<string, double[]> { ["PLD"] = JobIcons.Canonical(screen, Row(0))! };
+
+        // 3 番目のアイコンの左端が 3 画素欠けて見つかった（実際の画面で起きた）
+        var cut = new PixelRect(3, 2 * 32, 29, 32);
+        Assert.Equal("PLD", JobIcons.Identify(screen, cut, known));
+        // 違う絵柄は、ずらしても当たらない
+        Assert.Null(JobIcons.Identify(screen, Row(1), known));
+    }
+
+    [Fact]
+    public void OnlyLooksAtJobsOfTheSameRole()
+    {
+        var screen = new Icons(1, 2, 1);
+        var known = new Dictionary<string, double[]> { ["PLD"] = JobIcons.Canonical(screen, Row(0))! };
+
+        Assert.Equal("PLD", JobIcons.Identify(screen, Row(2), known, role: "tank"));
+        // 下地の色がヒーラーなら、絵柄が似ていてもナイト（タンク）とは答えない
+        Assert.Null(JobIcons.Identify(screen, Row(2), known, role: "healer"));
+    }
+
+    [Fact]
+    public void HasAllJobsBuiltIn()
+    {
+        Assert.Equal(GameData.Jobs.Select(j => j.Code).OrderBy(c => c), BuiltInJobIcons.Icons.Keys.OrderBy(c => c));
+        Assert.All(BuiltInJobIcons.Icons.Values, v => Assert.Equal(JobIcons.Size * JobIcons.Size, v.Length));
+
+        // 別のジョブどうしは、本物（1.00）と取り違えないくらい離れている（いちばん近いのが竜騎士と赤魔道士の 0.74）
+        foreach (var a in BuiltInJobIcons.Icons)
+        foreach (var b in BuiltInJobIcons.Icons)
+        {
+            if (string.CompareOrdinal(a.Key, b.Key) >= 0) continue;
+            var s = JobIcons.Similarity(a.Value, b.Value);
+            Assert.True(s < 0.8, $"{a.Key} と {b.Key} が似すぎている（{s:F2}）");
+        }
+    }
+
+    [Fact]
+    public void BuiltInIconsComeFirst()
+    {
+        // 前の版が覚えた WHM（アイコンの取り方が違う）は使わず、最初から入っている見本を使う。知らないジョブは足す
+        var learned = new Dictionary<string, double[]> { ["WHM"] = new double[256], ["NEW"] = new double[256] };
+        var all = JobIcons.WithBuiltIn(learned);
+        Assert.Same(BuiltInJobIcons.Icons["WHM"], all.Single(k => k.Key == "WHM").Value);
+        Assert.Contains(all, k => k.Key == "NEW");
+    }
+
+    [Fact]
     public void GivesUpOnAFlatArea()
     {
         var flat = new FlatScreen();

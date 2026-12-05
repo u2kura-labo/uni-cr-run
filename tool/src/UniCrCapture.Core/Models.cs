@@ -31,12 +31,12 @@ public sealed class ParseOptions
 {
     /// <summary>自分のキャラクター名。自分の行を見つけるのに使う（なければ行のハイライトで探す）。</summary>
     public string? SelfName { get; init; }
-    /// <summary>自分のジョブ（略称）。リザルト画面のアイコンからはまだ読めないので、ツールで選んだものを入れる。</summary>
+    /// <summary>自分のジョブ（略称）。アイコンから読めなかったときだけ使う。</summary>
     public string? SelfJob { get; init; }
     public string? Map { get; init; }
     public DateTimeOffset CapturedAt { get; init; } = DateTimeOffset.Now;
     public string? SourceFile { get; init; }
-    /// <summary>覚えているジョブのアイコン（ジョブの略称 → 明るさの並び）。空なら、ジョブは判定しない。</summary>
+    /// <summary>ツールが覚えたジョブのアイコン（ジョブの略称 → 明るさの並び）。最初から入っている 21 ジョブ分（BuiltInJobIcons）に足して使う。</summary>
     public IReadOnlyDictionary<string, double[]> JobIcons { get; init; } = new Dictionary<string, double[]>();
     public string AppName { get; init; } = "conflict-record-capture";
 }
@@ -49,6 +49,8 @@ public sealed class ParseResult
     public bool Success => Match is not null && Errors.Count == 0;
     /// <summary>各プレイヤーのジョブのアイコンの位置（Players と同じ並び）。アイコンを覚えるのに使う。</summary>
     public IReadOnlyList<PixelRect?> JobIconAreas { get; set; } = Array.Empty<PixelRect?>();
+    /// <summary>自分のジョブをアイコンから読めたか（false なら設定のジョブを使った）。</summary>
+    public bool SelfJobFromIcon { get; set; }
 }
 
 // ---------- JSONL の1行（ビューアの README「JSONL の形式（v1）」と同じ） ----------

@@ -73,7 +73,8 @@ public static partial class ResultParser
 
         // ---------- 4. プレイヤー ----------
         // ジョブのアイコンは、名前のすぐ左に並ぶ四角
-        var nameLeft = rows.SelectMany(r => r.Cells[Col.Name]).Select(w => w.X).DefaultIfEmpty(double.NaN).Min();
+        var nameLeft = NameLeft(rows.Select(r => (IReadOnlyList<OcrWord>)r.NameWords));
+        var knownIcons = JobIcons.WithBuiltIn(options.JobIcons);
         var players = new List<PlayerRecord>();
         var rowBands = new List<(double Top, double Bottom)>();
         var icons = new List<PixelRect?>();
@@ -86,8 +87,7 @@ public static partial class ResultParser
             if (icon is not null)
             {
                 p.Role = DetectRole(pixels, icon.Value);
-                var signature = JobIcons.Signature(pixels, icon.Value);
-                if (signature is not null) p.Job = JobIcons.Match(signature, options.JobIcons);
+                p.Job = JobIcons.Identify(pixels, icon.Value, knownIcons, p.Role);
             }
             // 5 分の試合でキル・デス・アシストが 20 を超えることはない。
             // 読み直しても直らなかった分は、そのままにして知らせる（勝手に書き換えない）。
@@ -119,7 +119,10 @@ public static partial class ResultParser
             return result;
         }
         players[selfIndex].Self = true;
-        if (!string.IsNullOrWhiteSpace(options.SelfJob)) players[selfIndex].Job = options.SelfJob;
+        // 自分のジョブは、アイコンから読めたものを優先する（設定のジョブは、読めなかったときだけ使う。
+        // 設定を変え忘れてジョブを替えたときに、違うジョブで記録されないように）
+        result.SelfJobFromIcon = players[selfIndex].Job is not null;
+        if (!result.SelfJobFromIcon && !string.IsNullOrWhiteSpace(options.SelfJob)) players[selfIndex].Job = options.SelfJob;
 
         // K/D/A の合計は、必ず表の数字を足して出す。
         //
@@ -901,30 +904,73 @@ public static partial class ResultParser
 
     /// <summary>
     /// ジョブのアイコンの四角を探す。名前のすぐ左にあり、下地が暗い色で塗られている。
-    /// （表の下地や行のハイライトは明るいので、暗くて色のある画素の広がりを取れば見つかる）
+    /// （表の下地や行のハイライトは明るいので、暗くて色のある画素を数えれば見つかる）
+    ///
+    /// 探す範囲には、リザルト画面の枠や、上下の行のアイコンの端も入ってくる。
+    /// 全部を囲むと四角が大きくなりすぎて絵柄が比べられないので、
+    /// 暗い画素のある列・行が「いちばん長く続いているところ」だけをアイコンとみなす。
+    /// （枠とアイコンの間には明るい隙間がある。上下の行とは、範囲を行の高さの ±1.4 倍に絞って重ならないようにする）
     /// </summary>
     private static PixelRect? IconArea(IPixelSource? pixels, double nameLeft, double rowHeight, double top, double bottom)
     {
         if (pixels is null) return null;
-        var x0 = (int)Math.Max(0, nameLeft - rowHeight * 4);
+        var center = (top + bottom) / 2;
+        var x0 = (int)Math.Max(0, nameLeft - rowHeight * 5);
         var x1 = (int)Math.Min(pixels.Width - 1, nameLeft - 1);
-        var y0 = (int)Math.Max(0, top - rowHeight * 0.6);
-        var y1 = (int)Math.Min(pixels.Height - 1, bottom + rowHeight * 0.6);
-        int left = int.MaxValue, right = int.MinValue, up = int.MaxValue, down = int.MinValue;
-        for (var y = y0; y <= y1; y++)
-        for (var x = x0; x <= x1; x++)
+        var y0 = (int)Math.Max(0, center - rowHeight * 1.4);
+        var y1 = (int)Math.Min(pixels.Height - 1, center + rowHeight * 1.4);
+        if (x1 <= x0 || y1 <= y0) return null;
+
+        bool Dark(int x, int y)
         {
             var (r, g, b) = pixels.GetPixel(x, y);
             var max = Math.Max(r, Math.Max(g, b));
             var min = Math.Min(r, Math.Min(g, b));
-            if (max >= 140 || max - min < 8) continue;
-            left = Math.Min(left, x);
-            right = Math.Max(right, x);
-            up = Math.Min(up, y);
-            down = Math.Max(down, y);
+            return max < 140 && max - min >= 8;
         }
-        if (right - left < rowHeight || down - up < rowHeight) return null;
-        return new PixelRect(left, up, right - left + 1, down - up + 1);
+
+        var cols = new int[x1 - x0 + 1];
+        for (var x = x0; x <= x1; x++)
+        for (var y = y0; y <= y1; y++)
+            if (Dark(x, y)) cols[x - x0]++;
+        if (LongestRun(cols, 3) is not { } across || across.End - across.Start + 1 < rowHeight) return null;
+
+        var rows = new int[y1 - y0 + 1];
+        for (var y = y0; y <= y1; y++)
+        for (var x = x0 + across.Start; x <= x0 + across.End; x++)
+            if (Dark(x, y)) rows[y - y0]++;
+        if (LongestRun(rows, 3) is not { } down || down.End - down.Start + 1 < rowHeight) return null;
+
+        return new PixelRect(x0 + across.Start, y0 + down.Start, across.End - across.Start + 1, down.End - down.Start + 1);
+    }
+
+    /// <summary>数が min 以上の所が、いちばん長く続いている区間（同じ長さなら後ろ）。なければ null。</summary>
+    private static (int Start, int End)? LongestRun(int[] counts, int min)
+    {
+        (int Start, int End)? best = null;
+        var start = -1;
+        for (var i = 0; i <= counts.Length; i++)
+        {
+            var on = i < counts.Length && counts[i] >= min;
+            if (on && start < 0) start = i;
+            if (on || start < 0) continue;
+            if (best is null || i - start >= best.Value.End - best.Value.Start + 1) best = (start, i - 1);
+            start = -1;
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// 名前の列の左端。各行の名前のいちばん左の語の位置の、真ん中の値を使う。
+    ///
+    /// ジョブのアイコンが文字として読まれ（「wm」など）、名前の語に混ざる行がある。
+    /// 全行のいちばん左を取ると、その 1 行のせいで左端がアイコンの上まで来てしまい、
+    /// アイコンを探す範囲がずれて、全員のジョブとロールが取れなくなる。
+    /// </summary>
+    private static double NameLeft(IEnumerable<IReadOnlyList<OcrWord>> nameWords)
+    {
+        var lefts = nameWords.Where(ws => ws.Count > 0).Select(ws => ws.Min(w => w.X)).OrderBy(x => x).ToList();
+        return lefts.Count == 0 ? double.NaN : lefts[lefts.Count / 2];
     }
 
     /// <summary>
