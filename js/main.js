@@ -495,7 +495,7 @@ function renderMatchList(matches) {
 // スコアのマス。detail（その試合の内訳）があれば、クリック・カーソルで内訳を出す
 function scoreCell(score, reliable = true, detail = null) {
   if (score == null) return '–';
-  // 50 を中心に 5 段階で色を付ける（高いほど青、低いほどオレンジ）
+  // 50 を中心に 5 段階で色を付ける（高いほど青緑、低いほど朱）
   const band = score >= 75 ? 'hi2' : score >= 60 ? 'hi1' : score > 40 ? 'mid' : score > 25 ? 'lo1' : 'lo2';
   const cls = `score ${band}${reliable ? '' : ' ref'}`;
   const text = `${f.int(score)}${reliable ? '' : '*'}`;
