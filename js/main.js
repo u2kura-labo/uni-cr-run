@@ -277,10 +277,19 @@ function renderHero(matches) {
   const rank = matches.find((m) => m.rank?.after)?.rank.after ?? null;
   const firstRank = [...matches].reverse().find((m) => m.rank?.before)?.rank.before ?? null;
 
-  fill($('#hero'), 
-    stat('勝率', f.pct(sum.winRate, 1), `${sum.wins} 勝 ${sum.n - sum.wins} 敗・${sum.n} 試合`, 'lg'),
+  // 勝率の下に、勝ちと負けの割合をゲージで（ゲームの進行度のゲージと同じ見せ方）
+  const winStat = stat('勝率', f.pct(sum.winRate, 1), `${sum.wins} 勝 ${sum.n - sum.wins} 敗・${sum.n} 試合`, 'lg');
+  winStat.querySelector('.stat-value').after(
+    h('div', { class: 'wl-bar', role: 'img', 'aria-label': `勝ち ${sum.wins}・負け ${sum.n - sum.wins}` },
+      sum.wins ? h('span', { class: 'w', style: `flex-grow: ${sum.wins}` }) : null,
+      sum.n - sum.wins ? h('span', { class: 'l', style: `flex-grow: ${sum.n - sum.wins}` }) : null,
+    ),
+  );
+
+  fill($('#hero'),
+    winStat,
     stat('スコア', f.int(avgScore(matches)), '同じジョブの中の位置（50 = 真ん中）', 'lg key'),
-    stat('ランク', rank ?? '–', firstRank && firstRank !== rank ? `期間の最初 ${firstRank}` : ''),
+    stat('ランク', rank ?? '–', firstRank && firstRank !== rank ? `期間の最初 ${firstRank}` : '', 'rank'),
     h('div', { class: 'stat' },
       h('div', { class: 'stat-label' }, '直近 5 試合'),
       h('div', { class: 'form-strip', role: 'list', 'aria-label': '直近 5 試合（左が新しい）' },

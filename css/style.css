@@ -1,43 +1,48 @@
-/* ---------- トークン ----------
-   スレート：少し青みのある灰色の下地に、白いカードをはっきりした枠で置く。
-   文字はほぼ黒、補足の文字も濃いめの灰色にして、薄くて読めない文字を作らない。
-   色を使うのは意味があるところだけ（スコア・勝敗・グラフ）と、アクセントの青 1 色。
-   勝ち = 青、負け = オレンジ（赤と緑の見分けにくさを避ける）。 */
+/* ---------- 方向 ----------
+   素材は「クリスタルコンフリクトのリザルト画面」。数字がびっしり並ぶ表、2 つのチームの色、進行度のゲージ。
+   - 色は 5 つだけ、役割つき：石（下地）・紙（面）・インク（文字）・クリスタル（アクセントの青）・アンブラ（負けのオレンジ）
+   - 数字はスコアボードらしい DIN 系の書体（Windows に最初から入っている Bahnschrift）で、桁をそろえる
+   - 浮かせるのはいちばん上の結果の帯だけ。ほかは線と余白で区切り、表は表のまま見せる
+   - 角の丸みは大きいものほど少しだけ大きく（帯 6px・ボタン 4px・印 3px）。同じ丸・同じ影を全部に付けない
+   - 動きは、押せるものにマウスを乗せたときだけ
+   AI が作る画面のよくある型（紫のグラデーション、同じ角丸カードの並び、全部大文字の小見出し、
+   どこにでも付くふわっと出る動き、ぼかしガラス）は使わない。 */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --page: #eef1f5;
+  --font-num: "Bahnschrift", "DIN Alternate", "DIN Next LT Pro", "Segoe UI", sans-serif;
+  --page: #e8ebee;
   --surface: #ffffff;
-  --surface-2: #f3f5f8;
-  --text: #0f172a;
-  --text-2: #475569;
-  --muted: #64748b;
-  --grid: #e5e9ef;
-  --axis: #c3cbd6;
-  --border: #d5dbe3;
-  --border-strong: #b6c0cc;
-  --accent: #1d4ed8;
+  --surface-2: #f2f4f6;
+  --text: #15191e;
+  --text-2: #48505a;
+  --muted: #6a727c;
+  --grid: #e3e6ea;
+  --axis: #c4cad1;
+  --border: #d3d8de;
+  --border-strong: #b3bac3;
+  --accent: #1b62a8;
   --accent-ink: #ffffff;
-  --button: #0f172a;
+  --button: #1b62a8;
   --button-ink: #ffffff;
-  --series-1: #1d4ed8;
-  --series-1-wash: rgba(29, 78, 216, 0.08);
-  --pos: #1d4ed8;
-  --neg: #dc4a26;
-  --team-astra: #2563eb;
-  --team-umbra: #ea580c;
-  --good: #1d4ed8;
-  --critical: #dc4a26;
-  --warning: #d89a12;
-  --self-row: #e8effc;
-  --role-tank: #2563eb;
-  --role-healer: #16a34a;
-  --role-dps: #db2777;
-  --score-hi2: #1d4ed8;
+  --series-1: #1b62a8;
+  --series-1-wash: rgba(27, 98, 168, 0.08);
+  --pos: #1b62a8;
+  --neg: #cf4f24;
+  --team-astra: #2a6fc0;
+  --team-umbra: #d9622b;
+  --good: #1b62a8;
+  --critical: #cf4f24;
+  --warning: #c98d12;
+  --self-row: #e6eef7;
+  --role-tank: #2a6fc0;
+  --role-healer: #2f9a5c;
+  --role-dps: #c4456f;
+  --score-hi2: #1b62a8;
   --score-hi2-ink: #ffffff;
-  --score-hi1: #dbe6fb;
-  --score-lo1: #fde3d6;
-  --score-lo2: #c2410c;
+  --score-hi1: #dce8f5;
+  --score-lo1: #f9e2d6;
+  --score-lo2: #b8481f;
   --score-lo2-ink: #ffffff;
 }
 
@@ -53,24 +58,24 @@
   --axis: #3a4250;
   --border: #2b323d;
   --border-strong: #414a59;
-  --accent: #6b9cff;
+  --accent: #6aa5e0;
   --accent-ink: #0b1220;
-  --button: #eef1f6;
+  --button: #6aa5e0;
   --button-ink: #0f1217;
-  --series-1: #6b9cff;
-  --series-1-wash: rgba(107, 156, 255, 0.10);
+  --series-1: #6aa5e0;
+  --series-1-wash: rgba(106, 165, 224, 0.10);
   --pos: #3987e5;
   --neg: #f07a4a;
   --team-astra: #3987e5;
   --team-umbra: #d95926;
-  --good: #4f8df5;
+  --good: #5b9be0;
   --critical: #f07a4a;
   --warning: #e0a52a;
   --self-row: #1a2540;
   --role-tank: #3987e5;
   --role-healer: #199e70;
   --role-dps: #d55181;
-  --score-hi2: #3b6fd8;
+  --score-hi2: #2f6fb0;
   --score-hi2-ink: #ffffff;
   --score-hi1: #1c2b4a;
   --score-lo1: #3e2a20;
@@ -109,7 +114,7 @@ button, select, input { font: inherit; color: inherit; }
 button, a.button {
   display: inline-block;
   border: 1px solid var(--button);
-  border-radius: 6px;
+  border-radius: 4px;
   padding: 6px 12px;
   background: var(--button);
   color: var(--button-ink);
@@ -118,14 +123,17 @@ button, a.button {
   text-decoration: none;
   cursor: pointer;
   line-height: 1.4;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.15s, filter 0.15s;
 }
-button:hover, a.button:hover { opacity: 0.85; }
+button:hover, a.button:hover { filter: brightness(0.92); }
+button:not(.tab):not(.link):not(.player-link):hover, a.button:hover { transform: translateY(-1px); }
+button:not(.tab):not(.link):not(.player-link):active, a.button:active { transform: translateY(0); filter: brightness(0.85); }
 button.secondary, a.button.secondary {
   background: transparent;
   color: var(--text);
   border-color: var(--border-strong);
 }
-button.secondary:hover, a.button.secondary:hover { background: var(--surface-2); opacity: 1; }
+button.secondary:hover, a.button.secondary:hover { background: var(--surface-2); border-color: var(--text-2); filter: none; }
 button.link {
   background: none;
   border: 0;
@@ -150,7 +158,7 @@ button:disabled { opacity: 0.35; cursor: default; }
 select, input[type="search"] {
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: 4px;
   padding: 5px 9px;
   font-size: 13px;
 }
@@ -174,7 +182,7 @@ button:focus-visible, a.button:focus-visible, select:focus-visible, input:focus-
 }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand-mark { width: 22px; height: 22px; flex: none; color: var(--accent); }
-.brand h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.02em; }
+.brand h1 { font-family: var(--font-num); font-size: 18px; font-weight: 600; letter-spacing: 0.01em; }
 .brand p { font-size: 12px; margin: 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #count { font-size: 12px; margin-right: 6px; color: var(--text-2); }
@@ -224,7 +232,7 @@ main {
 
 /* ---------- 自分のキャラクター ---------- */
 .char-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 14px; }
-.char-name { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+.char-name { font-family: var(--font-num); font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
 .char-meta { font-size: 13px; color: var(--text-2); }
 
 /* ---------- 絞り込み ---------- */
@@ -253,48 +261,64 @@ main {
   font-weight: 500;
   white-space: nowrap;
 }
-.tab:hover { color: var(--text); opacity: 1; }
+.tab { transition: color 0.15s, border-color 0.15s; }
+.tab:hover { color: var(--text); filter: none; }
 .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
 
-/* ---------- 数字の並び（まとめ）：1 つずつ白いカードにする ---------- */
+/* ---------- 数字の並び ----------
+   いちばん上の結果（勝率・スコア・ランク・直近）だけを 1 枚の帯にする。平均の行は帯にせず、
+   上下の線と縦の区切りだけ。ポップアップの中の数字は細い枠の 1 行。 */
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
   margin-bottom: 16px;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
 }
-.stat {
-  padding: 14px 16px;
-  min-width: 0;
+.stats.hero {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(21, 25, 30, 0.06);
 }
+.stat { padding: 14px 18px; min-width: 0; }
+.stat + .stat { border-left: 1px solid var(--border); }
 .stat-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
 .stat-value {
+  font-family: var(--font-num);
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.stat.lg .stat-value { font-size: 40px; letter-spacing: -0.02em; line-height: 1.15; }
-/* いちばん見てほしい数字（スコア）は、上に青い線を引いて青い字に */
-.stat.key { border-top: 3px solid var(--accent); }
+.stat.lg .stat-value { font-size: 44px; line-height: 1.1; }
 .stat.key .stat-value { color: var(--accent); }
+/* ランクは日本語が長いので、少し小さくして 1 行に収める */
+.stat.rank .stat-value { font-size: 19px; white-space: nowrap; }
 .stat-sub { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.stats.small { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
 .stats.small .stat { padding: 12px 14px; }
 .stats.small .stat-value { font-size: 18px; }
 @media (max-width: 640px) {
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .stat.lg .stat-value { font-size: 32px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat + .stat { border-left: 0; }
+  .stat:nth-child(n + 3) { border-top: 1px solid var(--border); }
+  .stat:nth-child(2n) { border-left: 1px solid var(--border); }
+  .stat.lg .stat-value { font-size: 34px; }
 }
+
+/* 勝ち負けの割合：進行度のゲージのように、青（勝ち）とオレンジ（負け）の 2 色で */
+.wl-bar { display: flex; gap: 2px; height: 6px; margin: 8px 0 2px; max-width: 220px; }
+.wl-bar > span { border-radius: 1px; min-width: 2px; }
+.wl-bar .w { background: var(--good); }
+.wl-bar .l { background: var(--critical); }
 
 .form-strip { display: flex; gap: 3px; margin: 8px 0 4px; }
 .form-pip {
   width: 22px;
   height: 22px;
-  border-radius: 4px;
+  border-radius: 3px;
   display: grid;
   place-items: center;
   font-size: 11px;
@@ -310,7 +334,7 @@ main {
   margin-bottom: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 6px;
   min-width: 0;
 }
 .card > h2 { margin-bottom: 2px; }
@@ -328,7 +352,7 @@ main {
 .chart .grid { stroke: var(--grid); stroke-width: 1; }
 .chart .axis { stroke: var(--axis); stroke-width: 1; }
 .chart .ref { stroke: var(--muted); stroke-width: 1; }
-.chart .tick { fill: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .tick { fill: var(--text-2); font-family: var(--font-num); font-size: 11px; font-variant-numeric: tabular-nums; }
 .chart .cat-label { fill: var(--text-2); font-size: 12px; }
 .chart .value-label {
   fill: var(--text);
@@ -340,7 +364,7 @@ main {
   stroke-linejoin: round;
 }
 .chart .value-label.muted { fill: var(--muted); }
-.chart .end-label { fill: var(--text); font-size: 12px; font-weight: 600; }
+.chart .end-label { fill: var(--text); font-family: var(--font-num); font-size: 13px; font-weight: 600; }
 .chart .line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .area { fill: var(--series-1-wash); }
 .chart .dot { fill: var(--series-1); stroke: var(--surface); stroke-width: 2; }
@@ -389,7 +413,8 @@ table.data th, table.data td {
 }
 table.data th:first-child, table.data td:first-child { padding-left: 0; }
 table.data th { font-weight: 600; font-size: 12px; color: var(--text-2); border-bottom: 2px solid var(--border); }
-table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
+table.data .num { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+table.data td { transition: background-color 0.12s; }
 table.data.compact th, table.data.compact td { padding: 5px 10px; }
 table.data tr.self td { background: var(--self-row); }
 
@@ -429,13 +454,14 @@ tr.clickable { cursor: pointer; }
 .lift.up { color: var(--good); }
 .lift.down { color: var(--critical); }
 
-/* スコア（0〜100）：50 を中心に、高いほど緑・低いほどオレンジ */
+/* スコア（0〜100）：50 を中心に、高いほど青・低いほどオレンジ */
 .score {
   display: inline-block;
   min-width: 2.4em;
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: 3px;
   text-align: center;
+  font-family: var(--font-num);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -546,6 +572,12 @@ tr.clickable { cursor: pointer; }
 /* ---------- テーマの選択 ---------- */
 .theme-picker { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
 .theme-picker select { padding: 5px 8px; }
+
+/* 動きを減らす設定の人には、動きを付けない */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+  button:hover, a.button:hover { transform: none !important; }
+}
 
 /* ---------- フッター ---------- */
 .site-footer { max-width: 1100px; margin: 0 auto; padding: 0 20px 40px; font-size: 12px; color: var(--muted); }
