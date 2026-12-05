@@ -181,7 +181,7 @@ export function selfScore(m, dist) {
 
 // ---------- プレイヤーの記録（過去の試合の積み重ね） ----------
 
-// 一緒のときの勝率は、試合数が少ないうちは偶然が大きいので、普段の勝率に寄せて補正する。
+// 組んだときの勝率は、試合数が少ないうちは偶然が大きいので、普段の勝率に寄せて補正する。
 // 補正後 =（勝ち + 普段の勝率 × PRIOR）÷（試合数 + PRIOR）。試合数が増えるほど実際の値に近づく。
 export const WINRATE_PRIOR = 4;
 
@@ -229,15 +229,12 @@ export function buildPlayerHistory(matches, dist) {
     }
     // 同じ役割の中で比べられた試合だけを使う（なければ参考として全試合）
     const fair = h.games.filter((g) => g.reliable && g.score != null);
-    const perfGames = fair.length ? fair : h.games.filter((g) => g.score != null);
-    const perf = mean(perfGames.map((g) => g.score));
+    const scored = fair.length ? fair : h.games.filter((g) => g.score != null);
     // スコア：試合のスコアの平均を、試合数が少ないうちは 50 に寄せる
-    const score = perfGames.length
-      ? (perf * perfGames.length + 50 * SCORE_PRIOR) / (perfGames.length + SCORE_PRIOR)
-      : null;
-    // 組んだときの勝率・敵のときにこっちが負けた率（補正後、0〜100）。並べ替えに使う
+    const sum = scored.reduce((acc, g) => acc + g.score, 0);
+    const score = scored.length ? (sum + 50 * SCORE_PRIOR) / (scored.length + SCORE_PRIOR) : null;
+    // 組んだときの勝率（補正後、0〜100）。「組むと勝ちやすい順」の並べ替えに使う
     const allyScore = ally.length ? adjustedRate(allyWins, ally.length, myWinRate) * 100 : null;
-    const enemyScore = enemy.length ? adjustedRate(enemyLosses, enemy.length, 1 - myWinRate) * 100 : null;
     Object.assign(h, {
       n: h.games.length,
       allyN: ally.length,
@@ -250,11 +247,9 @@ export function buildPlayerHistory(matches, dist) {
       // 自分と当たった試合で、この人が勝った割合（味方なら自分の勝ち、敵なら自分の負け）。表示用で、スコアには使わない
       theirWinRate: h.games.length ? (allyWins + enemyLosses) / h.games.length : null,
       allyScore,
-      enemyScore,
-      perf,
-      perfN: perfGames.length,
-      perfFair: fair.length > 0,
       score,
+      // ジョブが分かっていて、同じ役割の中で比べられた試合があるか（ないときのスコアは参考値）
+      scoreFair: fair.length > 0,
       confidence: confidenceOf(h.games.length),
       jobs: [...jobs.entries()].sort((a, b) => b[1] - a[1]).map(([job, n]) => ({ job: job || null, n })),
       tier: h.games[0].player.tier,

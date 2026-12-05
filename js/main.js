@@ -676,7 +676,7 @@ function renderPlayers() {
       h('td', {}, p.jobs.slice(0, 2).map((j) => jobName(j.job)).join('、')),
       h('td', { class: 'num' }, p.n),
       h('td', { class: 'num', title: `味方 ${p.allyN} 試合・敵 ${p.enemyN} 試合` }, f.pct(p.theirWinRate)),
-      h('td', { class: 'num' }, scoreCell(p.score, p.perfFair), h('span', { class: `conf c${p.confidence.level}`, title: `${p.confidence.label}（${p.n} 回）` })),
+      h('td', { class: 'num' }, scoreCell(p.score, p.scoreFair), h('span', { class: `conf c${p.confidence.level}`, title: `${p.confidence.label}（${p.n} 回）` })),
     ))),
   )), list.length > shown.length ? h('p', { class: 'muted' }, `ほか ${list.length - shown.length} 人。名前で検索してください。`) : null, indexExplanation());
 }
@@ -703,7 +703,7 @@ function openPlayer(key) {
       h('button', { type: 'button', class: 'icon', 'aria-label': '閉じる', onclick: () => dlg.close() }, '×'),
     ),
     h('div', { class: 'stats small' },
-      kpi('スコア', f.int(p.score), `${verdict}　試合のスコアの平均 ${f.int(p.perf)}（${p.perfN} 試合）${p.perfFair ? '' : '・参考値'}`),
+      kpi('スコア', f.int(p.score), p.scoreFair ? verdict : `${verdict}　ジョブが分からないため参考値`),
       kpi('会った回数', `${p.n} 回`, `味方 ${p.allyN}・敵 ${p.enemyN}`),
       kpi('この人の勝率', f.pct(p.theirWinRate),
         `味方のとき ${p.allyN ? `${f.pct(p.allyWinRate)}（${p.allyN} 試合）` : '–'}・敵のとき ${p.enemyN ? `${f.pct(p.enemyLossRate)}（${p.enemyN} 試合）` : '–'}`),
