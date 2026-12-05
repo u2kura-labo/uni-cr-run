@@ -279,7 +279,7 @@ function renderHero(matches) {
 
   fill($('#hero'), 
     stat('勝率', f.pct(sum.winRate, 1), `${sum.wins} 勝 ${sum.n - sum.wins} 敗・${sum.n} 試合`, 'lg'),
-    stat('スコア', f.int(avgScore(matches)), '同じ役割の中の位置（50 = 真ん中）', 'lg'),
+    stat('スコア', f.int(avgScore(matches)), '同じジョブの中の位置（50 = 真ん中）', 'lg key'),
     stat('ランク', rank ?? '–', firstRank && firstRank !== rank ? `期間の最初 ${firstRank}` : ''),
     h('div', { class: 'stat' },
       h('div', { class: 'stat-label' }, '直近 5 試合'),
@@ -486,7 +486,7 @@ function renderMatchList(matches) {
 // スコアのマス。detail（その試合の内訳）があれば、クリック・カーソルで内訳を出す
 function scoreCell(score, reliable = true, detail = null) {
   if (score == null) return '–';
-  // 50 を中心に 5 段階で色を付ける（高いほど緑、低いほどオレンジ）
+  // 50 を中心に 5 段階で色を付ける（高いほど青、低いほどオレンジ）
   const band = score >= 75 ? 'hi2' : score >= 60 ? 'hi1' : score > 40 ? 'mid' : score > 25 ? 'lo1' : 'lo2';
   const cls = `score ${band}${reliable ? '' : ' ref'}`;
   const text = `${f.int(score)}${reliable ? '' : '*'}`;
@@ -805,10 +805,10 @@ function openInList(id) {
 
 // ---------- 操作 ----------
 
-const THEMES = ['light', 'dark', 'mint'];
+const THEMES = ['light', 'dark'];
 
 function setupTheme() {
-  // ホワイト・ブラック・ミントの 3 種類。選んだものはこのブラウザに覚えておく
+  // ホワイトとブラックの 2 種類。選んだものはこのブラウザに覚えておく（前に選んだミントはホワイトになる）
   const root = document.documentElement;
   let saved = null;
   try { saved = localStorage.getItem('theme'); } catch { /* 保存できなくても動く */ }
