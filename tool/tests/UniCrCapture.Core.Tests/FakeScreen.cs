@@ -41,7 +41,7 @@ public sealed class FakeScreen : IPixelSource
         new("astra", "Yqzo Vex", "Ridill", "ダイヤモンド", 3, 3, 14, 2011841, 1124882, 1478040, "3:02"),
         new("astra", "Muxwex Oxbramble", "Tiamat", "ダイヤモンド", 3, 2, 14, 1490909, 1357536, 2951730, "2:38", Self: true),
         new("umbra", "Blyquor Wobblethorn", "Atomos", "ダイヤモンド", 1, 4, 13, 1088078, 1937020, 1734590, "3:34"),
-        new("umbra", "Kwozz Quillx", "Ultima", "クリスタル", 1, 4, 12, 1100614, 1848067, 3586999, "4:55"),
+        new("umbra", "Kwozz Quibrax", "Ultima", "クリスタル", 1, 4, 12, 1100614, 1848067, 3586999, "4:55"),
         new("umbra", "Tzi Oxu", "Ixion", "クリスタル", 4, 2, 11, 2138685, 1712785, 1522450, "2:55"),
         new("umbra", "Zy'qa Snorvik", "Ridill", "ダイヤモンド", 2, 2, 10, 1325923, 1389235, 3469640, "2:03"),
         new("astra", "Drubbwax Fizzgorn", "Ultima", "クリスタル", 6, 1, 6, 2255449, 1320875, 1321500, "0:38"),
