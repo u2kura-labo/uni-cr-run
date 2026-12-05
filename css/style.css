@@ -418,6 +418,8 @@ table.data .num { text-align: right; font-family: var(--font-num); font-variant-
 table.data td { transition: background-color 0.12s; }
 table.data.compact th, table.data.compact td { padding: 5px 10px; }
 table.data tr.self td { background: var(--self-row); }
+/* プレイヤー一覧のキャラクター名は、行の見出しなので太く */
+table.data td.player-name { font-weight: 700; color: var(--text); }
 
 .matches .match-row { cursor: pointer; }
 .matches .match-row td:first-child { padding-left: 10px; box-shadow: inset 2px 0 0 var(--result-color, transparent); }

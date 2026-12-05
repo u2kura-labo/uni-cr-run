@@ -649,7 +649,24 @@ const PLAYER_SORTS = {
   allyWorst: { cmp: asc((p) => p.allyScore) },
   index: { cmp: desc((p) => p.score) },
   indexLow: { cmp: asc((p) => p.score) },
+  // この人の勝率：3 回以下しか会っていない人は偶然が大きい（2 回で 100% など）ので、後ろに回す
+  winHigh: { cmp: (a, b) => trusted(b) - trusted(a) || b.theirWinRate - a.theirWinRate || b.n - a.n },
+  winLow: { cmp: (a, b) => trusted(b) - trusted(a) || a.theirWinRate - b.theirWinRate || b.n - a.n },
 };
+
+// 4 回以上会っていれば、勝率に色を付けたり上に並べたりしてよい
+const WINRATE_MIN_N = 4;
+const trusted = (p) => (p.n >= WINRATE_MIN_N ? 1 : 0);
+
+// この人の勝率のマス：スコアと同じ 5 段階の色。会った回数が少ないうちは色を付けない
+function winRateCell(rate, n) {
+  if (rate == null) return '–';
+  const text = f.pct(rate);
+  if (n < WINRATE_MIN_N) return h('span', { class: 'score ref', title: `${n} 回しか会っていないので参考` }, text);
+  const pct = rate * 100;
+  const band = pct >= 70 ? 'hi2' : pct >= 58 ? 'hi1' : pct > 42 ? 'mid' : pct > 30 ? 'lo1' : 'lo2';
+  return h('span', { class: `score ${band}` }, text);
+}
 
 
 // スコアの決め方（プレイヤー欄の下に出す）
@@ -689,11 +706,11 @@ function renderPlayers() {
       h('th', { class: 'num', title: '試合のスコアの平均。回数が少ないうちは 50 に寄せる' }, 'スコア'),
     )),
     h('tbody', {}, shown.map((p) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => openPlayer(p.key), onkeydown: (e) => { if (e.key === 'Enter') openPlayer(p.key); } },
-      h('td', {}, p.name),
+      h('td', { class: 'player-name' }, p.name),
       h('td', {}, p.world),
       h('td', {}, p.jobs.slice(0, 2).map((j) => jobName(j.job)).join('、')),
       h('td', { class: 'num' }, p.n),
-      h('td', { class: 'num', title: `味方 ${p.allyN} 試合・敵 ${p.enemyN} 試合` }, f.pct(p.theirWinRate)),
+      h('td', { class: 'num', title: `味方 ${p.allyN} 試合・敵 ${p.enemyN} 試合` }, winRateCell(p.theirWinRate, p.n)),
       h('td', { class: 'num' }, scoreCell(p.score, p.scoreFair), h('span', { class: `conf c${p.confidence.level}`, title: `${p.confidence.label}（${p.n} 回）` })),
     ))),
   )), list.length > shown.length ? h('p', { class: 'muted' }, `ほか ${list.length - shown.length} 人。名前で検索してください。`) : null, indexExplanation());
