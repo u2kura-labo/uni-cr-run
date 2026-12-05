@@ -17,14 +17,14 @@
       "./js/edits.js": "./js/edits.js?v=99661c8c06",
       "./js/format.js": "./js/format.js?v=dfbfb7822f",
       "./js/jobs.js": "./js/jobs.js?v=88c7f3c28b",
-      "./js/main.js": "./js/main.js?v=882b4a7ebc",
+      "./js/main.js": "./js/main.js?v=99ee915caf",
       "./js/schema.js": "./js/schema.js?v=0c5d799517",
       "./js/stats.js": "./js/stats.js?v=fa7a780c10",
       "./js/store.js": "./js/store.js?v=15486ff49d"
     }
   }
   </script>
-  <script type="module" src="js/main.js?v=882b4a7ebc"></script>
+  <script type="module" src="js/main.js?v=99ee915caf"></script>
   <!-- version:end -->
 </head>
 <body>
@@ -144,10 +144,10 @@
               <div id="weekday-table" class="table-scroll"></div>
             </section>
             <section class="card">
-              <h2>その日の何試合目か</h2>
-              <p class="muted">1 日（朝 5 時区切り）のうち何試合目だったかで分けた勝率。続けて遊ぶと勝ちにくくなるかを見る。</p>
-              <div id="nth-chart" class="chart-box"></div>
-              <div id="nth-table" class="table-scroll"></div>
+              <h2>直前の勝敗別</h2>
+              <p class="muted">同じ日（朝 5 時区切り）の 1 つ前の試合までの勝ち負けで分けた勝率。連勝中・連敗中は 2 試合以上続いているとき。負けたあとに崩れていないかを見る。</p>
+              <div id="streak-chart" class="chart-box"></div>
+              <div id="streak-table" class="table-scroll"></div>
             </section>
           </div>
 

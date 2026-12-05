@@ -443,28 +443,25 @@ function renderGroups(matches) {
     .sort((a, b) => a.key - b.key);
   winRateBars($('#weekday-chart'), weekdays, weekdayLabel, '曜日別');
   fill($('#weekday-table'), groupTable(weekdays, '曜日', weekdayLabel));
-  // その日の何試合目か
-  const nthOf = new Map();
-  const perDay = new Map();
+  // 直前の勝敗：同じ日の中で、直前まで何連勝・何連敗していたか（日が変わったら数え直す）
+  const streakOf = new Map();
+  let day = null;
+  let streak = 0; // +n = n 連勝中、-n = n 連敗中
   for (const m of [...matches].sort((a, b) => a.time - b.time)) {
-    const day = playDay(m.time).key;
-    const n = (perDay.get(day) ?? 0) + 1;
-    perDay.set(day, n);
-    nthOf.set(m, n);
+    const d = playDay(m.time).key;
+    if (d !== day) { day = d; streak = 0; }
+    streakOf.set(m, streak);
+    const won = m.result === 'win';
+    streak = won ? Math.max(streak, 0) + 1 : Math.min(streak, 0) - 1;
   }
-  const nths = groupBy(matches, (m) => NTH_BANDS.findIndex((b) => nthOf.get(m) <= b.to)).sort((a, b) => a.key - b.key);
-  const nthLabel = (k) => NTH_BANDS[k].label;
-  winRateBars($('#nth-chart'), nths, nthLabel, 'その日の何試合目か');
-  fill($('#nth-table'), groupTable(nths, '試合目', nthLabel));
+  const streakKey = (n) => (n === 0 ? 0 : n >= 2 ? 1 : n === 1 ? 2 : n === -1 ? 3 : 4);
+  const streaks = groupBy(matches, (m) => streakKey(streakOf.get(m))).sort((a, b) => a.key - b.key);
+  const streakLabel = (k) => STREAK_LABELS[k];
+  winRateBars($('#streak-chart'), streaks, streakLabel, '直前の勝敗別');
+  fill($('#streak-table'), groupTable(streaks, '直前', streakLabel));
 }
 
-const NTH_BANDS = [
-  { to: 3, label: '1〜3' },
-  { to: 6, label: '4〜6' },
-  { to: 9, label: '7〜9' },
-  { to: 14, label: '10〜14' },
-  { to: Infinity, label: '15〜' },
-];
+const STREAK_LABELS = ['その日の最初', '連勝中', '勝ちの後', '負けの後', '連敗中']; // 連勝中・連敗中 = 直前まで 2 試合以上続いている
 const HOUR_SPAN = 3;
 function hourLabel(band) {
   const from = (DAY_CUTOFF_HOURS + band * HOUR_SPAN) % 24;
