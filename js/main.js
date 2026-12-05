@@ -454,14 +454,20 @@ function renderGroups(matches) {
     const won = m.result === 'win';
     streak = won ? Math.max(streak, 0) + 1 : Math.min(streak, 0) - 1;
   }
-  const streakKey = (n) => (n === 0 ? 0 : n >= 2 ? 1 : n === 1 ? 2 : n === -1 ? 3 : 4);
+  // 0 = 初戦、1〜4 = 1 勝のあと〜4 連勝以上、5〜8 = 1 敗のあと〜4 連敗以上
+  const streakKey = (n) => (n === 0 ? 0 : n > 0 ? Math.min(n, STREAK_CAP) : STREAK_CAP + Math.min(-n, STREAK_CAP));
   const streaks = groupBy(matches, (m) => streakKey(streakOf.get(m))).sort((a, b) => a.key - b.key);
   const streakLabel = (k) => STREAK_LABELS[k];
   winRateBars($('#streak-chart'), streaks, streakLabel, '直前の勝敗別');
   fill($('#streak-table'), groupTable(streaks, '直前の流れ', streakLabel));
 }
 
-const STREAK_LABELS = ['その日の 1 戦目', '2 連勝以上', '1 勝', '1 敗', '2 連敗以上'];
+const STREAK_CAP = 4;
+const STREAK_LABELS = [
+  '初戦',
+  '1 勝のあと', '2 連勝中', '3 連勝中', '4 連勝以上',
+  '1 敗のあと', '2 連敗中', '3 連敗中', '4 連敗以上',
+];
 const HOUR_SPAN = 3;
 function hourLabel(band) {
   const from = (DAY_CUTOFF_HOURS + band * HOUR_SPAN) % 24;
