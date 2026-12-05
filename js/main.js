@@ -447,14 +447,47 @@ function renderPeers(matches) {
   ));
 }
 
+// 勝ち・負けは、直近 5 試合と同じ色つきのチップで
 function resultBadge(result) {
-  return h('span', { class: `badge ${result}` }, RESULT_NAMES[result]);
+  return h('span', { class: `result-chip ${result}` }, RESULT_NAMES[result] ?? '–');
+}
+
+// 試合一覧を日ごとに区切る。夜更かしの試合（0 時〜5 時）は前の日に入れる（1 回の遊びが 2 日に割れないように）
+const DAY_CUTOFF_HOURS = 5;
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+function playDay(ms) {
+  const d = new Date(ms - DAY_CUTOFF_HOURS * 3600 * 1000);
+  return {
+    key: `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`,
+    label: `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）`,
+  };
 }
 
 function renderMatchList(matches) {
   const shown = matches.slice(0, state.listLimit);
+  // その日の試合数と勝敗は、「もっと見る」で隠れている分も含めて数える
+  const days = new Map();
+  for (const m of matches) {
+    const { key } = playDay(m.time);
+    const d = days.get(key) ?? { n: 0, wins: 0 };
+    d.n++;
+    if (m.result === 'win') d.wins++;
+    days.set(key, d);
+  }
   const body = h('tbody');
+  let lastDay = null;
   for (const m of shown) {
+    const day = playDay(m.time);
+    if (day.key !== lastDay) {
+      lastDay = day.key;
+      const d = days.get(day.key);
+      body.append(h('tr', { class: 'day-row' },
+        h('td', { colspan: 9 },
+          h('strong', {}, day.label),
+          h('span', { class: 'day-sum' }, `${d.n} 試合・${d.wins} 勝 ${d.n - d.wins} 敗・勝率 ${f.pct(d.wins / d.n)}`),
+        ),
+      ));
+    }
     // 行を押したら、いまの画面の上にポップアップで出す（表の中で開くと、位置が動いて見失う）
     const marked = state.openMatch === m.id;
     const open = () => showMatch(m.id);
@@ -465,7 +498,7 @@ function renderMatchList(matches) {
       onclick: open,
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } },
     },
-      h('td', {}, f.dateTime(m.time)),
+      h('td', { title: f.dateTime(m.time) }, f.time(m.time)),
       h('td', {}, resultBadge(m.result)),
       h('td', {}, jobChip(m.self.job)),
       h('td', {}, m.map ?? '不明'),
@@ -479,7 +512,7 @@ function renderMatchList(matches) {
 
   const table = h('table', { class: 'data matches' },
     h('thead', {}, h('tr', {},
-      h('th', {}, '日時'), h('th', {}, '結果'), h('th', {}, 'ジョブ'), h('th', {}, 'マップ'),
+      h('th', {}, '時刻'), h('th', {}, '結果'), h('th', {}, 'ジョブ'), h('th', {}, 'マップ'),
       h('th', { class: 'num' }, 'K / D / A'), h('th', { class: 'num' }, '与ダメ'),
       h('th', { class: 'num' }, '与ヒール'), h('th', { class: 'num' }, '移送'), h('th', {}, ''),
     )),
@@ -580,12 +613,25 @@ function forecastRow(m) {
   );
 }
 
+const BEST_KEYS_NAMES = { k: 'キル', a: 'アシスト', dmg: '与ダメ', heal: '与ヒール', crystal: '移送時間' };
+const BEST_KEYS = Object.keys(BEST_KEYS_NAMES);
+
 function scoreboard(m) {
   const meta = [
     m.duration != null ? `経過時間 ${f.clock(m.duration)}` : null,
     m.rank?.before || m.rank?.after ? `${m.rank.before ?? '?'} → ${m.rank.after ?? '?'}` : null,
   ].filter(Boolean).join('・');
   const scored = new Map(scoreMatch(m, state.dist).map((x) => [x.player, x]));
+  // 10 人の中で各列がいちばんの人（リザルト画面の MVP のように）。同じ値なら全員
+  const best = {};
+  for (const key of BEST_KEYS) {
+    const top = Math.max(...m.players.map((p) => p[key] ?? -Infinity));
+    best[key] = top > 0 ? top : null;
+  }
+  const cell = (p, key, text) => {
+    const isBest = best[key] != null && p[key] === best[key];
+    return h('td', { class: isBest ? 'num best' : 'num', title: isBest ? `10 人の中でいちばん（${BEST_KEYS_NAMES[key]}）` : null }, text);
+  };
   return h('div', { class: 'scoreboard' },
     meta ? h('p', { class: 'muted' }, meta) : null,
     forecastRow(m),
@@ -614,13 +660,13 @@ function scoreboard(m) {
               h('td', {}, playerButton(p), p.self ? h('span', { class: 'you' }, '自分') : null),
               h('td', {}, p.world),
               h('td', {}, p.tier),
-              h('td', { class: 'num' }, p.k),
+              cell(p, 'k', p.k),
               h('td', { class: 'num' }, p.d),
-              h('td', { class: 'num' }, p.a),
-              h('td', { class: 'num' }, f.int(p.dmg)),
-              h('td', { class: 'num' }, f.int(p.taken)),
-              h('td', { class: 'num' }, f.int(p.heal)),
-              h('td', { class: 'num' }, f.clock(p.crystal)),
+              cell(p, 'a', p.a),
+              cell(p, 'dmg', f.big(p.dmg)),
+              h('td', { class: 'num', title: f.int(p.taken) }, f.big(p.taken)),
+              cell(p, 'heal', f.big(p.heal)),
+              cell(p, 'crystal', f.clock(p.crystal)),
               h('td', { class: 'num' }, scoreCell(sc?.score, sc?.reliable, sc)),
               h('td', { class: 'num' }, pastCell(p)),
             );
@@ -628,7 +674,7 @@ function scoreboard(m) {
         )),
       );
     }),
-    h('p', { class: 'muted note' }, scoreRuleText(), h('br'), 'スコアをクリックすると、内訳（何が良くて何が低かったか）を表示します。'),
+    h('p', { class: 'muted note' }, scoreRuleText(), h('br'), 'スコアをクリックすると、内訳（何が良くて何が低かったか）を表示します。色の付いた数字は、10 人の中でいちばんだったもの（キル・アシスト・与ダメ・与ヒール・移送）。'),
   );
 }
 
@@ -659,6 +705,13 @@ const WINRATE_MIN_N = 4;
 const trusted = (p) => (p.n >= WINRATE_MIN_N ? 1 : 0);
 
 // この人の勝率のマス：スコアと同じ 5 段階の色。会った回数が少ないうちは色を付けない
+// よく使うジョブ（2 つまで）。分からないジョブは数えない
+function jobList(jobs) {
+  const known = jobs.filter((j) => j.job && jobName(j.job) !== '不明').slice(0, 2);
+  if (!known.length) return h('span', { class: 'muted' }, '–');
+  return h('span', { class: 'job-list' }, known.map((j) => jobChip(j.job)));
+}
+
 function winRateCell(rate, n) {
   if (rate == null) return '–';
   const text = f.pct(rate);
@@ -708,7 +761,7 @@ function renderPlayers() {
     h('tbody', {}, shown.map((p) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => openPlayer(p.key), onkeydown: (e) => { if (e.key === 'Enter') openPlayer(p.key); } },
       h('td', { class: 'player-name' }, p.name),
       h('td', {}, p.world),
-      h('td', {}, p.jobs.slice(0, 2).map((j) => jobName(j.job)).join('、')),
+      h('td', {}, jobList(p.jobs)),
       h('td', { class: 'num' }, p.n),
       h('td', { class: 'num', title: `味方 ${p.allyN} 試合・敵 ${p.enemyN} 試合` }, winRateCell(p.theirWinRate, p.n)),
       h('td', { class: 'num' }, scoreCell(p.score, p.scoreFair), h('span', { class: `conf c${p.confidence.level}`, title: `${p.confidence.label}（${p.n} 回）` })),

@@ -418,10 +418,24 @@ table.data .num { text-align: right; font-family: var(--font-num); font-variant-
 table.data td { transition: background-color 0.12s; }
 table.data.compact th, table.data.compact td { padding: 5px 10px; }
 table.data tr.self td { background: var(--self-row); }
+/* 試合の詳細：10 人の中でいちばんの数字 */
+table.data td.best { color: var(--accent); font-weight: 700; }
+/* よく使うジョブを並べるとき */
+.job-list { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
 /* プレイヤー一覧のキャラクター名は、行の見出しなので太く */
 table.data td.player-name { font-weight: 700; color: var(--text); }
 
 .matches .match-row { cursor: pointer; }
+/* 日ごとの区切り：その日の試合数と勝敗 */
+.matches .day-row td {
+  padding: 14px 0 6px;
+  border-bottom: 2px solid var(--border);
+  background: transparent;
+  font-size: 13px;
+}
+.matches tbody .day-row:first-child td { padding-top: 6px; }
+.matches .day-row strong { font-family: var(--font-num); font-size: 15px; font-weight: 600; margin-right: 12px; }
+.matches .day-row .day-sum { color: var(--text-2); }
 .matches .match-row td:first-child { padding-left: 10px; box-shadow: inset 2px 0 0 var(--result-color, transparent); }
 .matches .match-row.win { --result-color: var(--good); }
 .matches .match-row.lose { --result-color: var(--critical); }
@@ -431,10 +445,21 @@ table.data td.player-name { font-weight: 700; color: var(--text); }
 tr.clickable { cursor: pointer; }
 
 /* ---------- 小さな印 ---------- */
-.badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; }
-.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--dot); }
-.badge.win { --dot: var(--good); }
-.badge.lose { --dot: var(--critical); }
+/* 勝ち・負け：直近 5 試合と同じ色のチップ */
+.result-chip {
+  display: inline-block;
+  min-width: 3.2em;
+  padding: 0 6px;
+  border-radius: 3px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: #fff;
+  background: var(--muted);
+}
+.result-chip.win { background: var(--good); }
+.result-chip.lose { background: var(--critical); }
 
 .job { display: inline-flex; align-items: center; gap: 7px; }
 .job::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--role-color, var(--muted)); flex: none; }
@@ -575,6 +600,13 @@ tr.clickable { cursor: pointer; }
 /* ---------- テーマの選択 ---------- */
 .theme-picker { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
 .theme-picker select { padding: 5px 8px; }
+
+/* 長い表（試合一覧・プレイヤー一覧）は、下に読んでいっても見出しが上に残るように。
+   横にはみ出さない広い画面だけ（横スクロールの枠の中では、見出しを固定できないため） */
+@media (min-width: 1000px) {
+  #match-list .table-scroll, #players-list .table-scroll { overflow-x: visible; }
+  #match-list thead th, #players-list thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+}
 
 /* 動きを減らす設定の人には、動きを付けない */
 @media (prefers-reduced-motion: reduce) {

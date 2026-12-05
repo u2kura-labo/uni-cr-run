@@ -3,6 +3,7 @@ const dateFmt = new Intl.DateTimeFormat('ja-JP', {
   month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
 });
 const dayFmt = new Intl.DateTimeFormat('ja-JP', { month: 'numeric', day: 'numeric' });
+const timeFmt = new Intl.DateTimeFormat('ja-JP', { hour: '2-digit', minute: '2-digit' });
 
 export function int(v) {
   return v == null ? '–' : nf.format(Math.round(v));
@@ -38,6 +39,11 @@ export function clock(sec) {
 
 export function dateTime(ms) {
   return dateFmt.format(new Date(ms));
+}
+
+// 10:30（試合一覧で、日付は区切りの行に出すとき）
+export function time(ms) {
+  return timeFmt.format(new Date(ms));
 }
 
 export function day(ms) {
