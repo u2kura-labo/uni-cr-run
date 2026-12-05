@@ -88,15 +88,24 @@ export function byTier(matches) {
 
 // ---------- スコア ----------
 //
-// 1 試合の成績（実力）：与ダメ・デス・キル・アシストが、読み込んだ全データの全プレイヤーのうち
-// 同じ役割（DPS・タンク・ヒーラー）の中で、下から何 % の位置か（0〜100、50 が真ん中）。デスは少ないほど高い。
-// その人のスコア：実力の平均・一緒のときの勝率・敵のときにこっちが負けた率 を合わせたもの。
+// 1 試合のスコア：与ダメ・デス・キルが、読み込んだ全データの全プレイヤーのうち
+// 「同じ役割（DPS・タンク・ヒーラー）で、同じく勝った（負けた）側」の中で、下から何 % の位置か（0〜100、50 が真ん中）。
+// デスは少ないほど高い。
+//
+// 勝った側・負けた側で分けて比べるのは、キルやデスはチームが勝ったかどうかで大きく変わるため。
+// 分けないと「勝ったチームにいた人」が強く見えるだけになる。
+// アシストはチーム全体の動きでほぼ決まり、同じ人でも試合ごとにばらばらなので使わない。
+//
+// プレイヤーのスコア：その人の試合のスコアの平均を、会った回数が少ないうちは 50 に寄せたもの。
+// 勝率は入れない（過去の記録で確かめたところ、次の試合の勝ち負けをほとんど言い当てられなかったため）。
 
-export const PERF_WEIGHTS = { dmg: 0.4, d: 0.2, k: 0.2, a: 0.2 };
-export const PLAYER_WEIGHTS = { perf: 0.5, ally: 0.25, enemy: 0.25 };
+export const PERF_WEIGHTS = { dmg: 0.5, d: 0.25, k: 0.25 };
+// 試合のスコアの平均を 50 に寄せる強さ（何試合ぶんの 50 を足すか）。
+// 同じ人の試合どうしのスコアの似かたから決めた（1 試合だけだと、半分以上が偶然）
+export const SCORE_PRIOR = 2;
 // 少ないほど良い項目
 const LOWER_IS_BETTER = new Set(['d']);
-// 役割の中の人数がこれより少ないときは、役割で分けずに全員の中の位置にする（参考値）
+// 比べる相手（同じ役割・同じ勝ち負け）がこれより少ないときは、役割で分けずに全員の中の位置にする（参考値）
 const MIN_ROLE_ROWS = 20;
 
 export const ROLE_LABELS = { dps: 'DPS', healer: 'ヒーラー', tank: 'タンク', unknown: '全員' };
@@ -105,20 +114,31 @@ export function playerKey(p) {
   return `${p.name}@${p.world}`;
 }
 
-// 全試合・全プレイヤーの値を、役割ごと（と全員）に並べておく
+// その人のチームが勝ったか
+export function playerWon(m, p) {
+  return (p.team === m.self.team) === (m.result === 'win');
+}
+
+const outcomeOf = (m, p) => (playerWon(m, p) ? 'win' : 'lose');
+
+// 全試合・全プレイヤーの値を、役割（と全員）× 勝ち負けごとに並べておく
 export function buildDistribution(matches) {
-  const groups = { dps: {}, healer: {}, tank: {}, unknown: {} };
+  const groups = {};
+  for (const role of ['dps', 'healer', 'tank', 'unknown']) groups[role] = { win: {}, lose: {} };
   for (const m of matches) {
     for (const p of m.players) {
       const role = roleGroup(p.job, p.role);
+      const out = outcomeOf(m, p);
       for (const key of Object.keys(PERF_WEIGHTS)) {
         if (p[key] == null) continue;
-        (groups.unknown[key] ??= []).push(p[key]);
-        if (role) (groups[role][key] ??= []).push(p[key]);
+        (groups.unknown[out][key] ??= []).push(p[key]);
+        if (role) (groups[role][out][key] ??= []).push(p[key]);
       }
     }
   }
-  for (const g of Object.values(groups)) for (const key of Object.keys(g)) g[key].sort((x, y) => x - y);
+  for (const g of Object.values(groups)) {
+    for (const byKey of Object.values(g)) for (const key of Object.keys(byKey)) byKey[key].sort((x, y) => x - y);
+  }
   return groups;
 }
 
@@ -140,8 +160,9 @@ function percentile(sorted, v) {
 export function scoreMatch(m, dist) {
   return m.players.map((p) => {
     const role = roleGroup(p.job, p.role);
-    const reliable = Boolean(role && (dist[role].dmg?.length ?? 0) >= MIN_ROLE_ROWS);
-    const group = dist[reliable ? role : 'unknown'];
+    const outcome = outcomeOf(m, p);
+    const reliable = Boolean(role && (dist[role][outcome].dmg?.length ?? 0) >= MIN_ROLE_ROWS);
+    const group = dist[reliable ? role : 'unknown'][outcome];
     const parts = [];
     for (const [key, weight] of Object.entries(PERF_WEIGHTS)) {
       const pct = p[key] == null ? null : percentile(group[key], p[key]);
@@ -150,7 +171,7 @@ export function scoreMatch(m, dist) {
     }
     const wsum = parts.reduce((acc, x) => acc + x.weight, 0);
     const score = wsum ? parts.reduce((acc, x) => acc + x.weight * x.pct, 0) / wsum : null;
-    return { player: p, role: reliable ? role : 'unknown', reliable, score, parts, rows: group.dmg?.length ?? 0 };
+    return { player: p, role: reliable ? role : 'unknown', outcome, reliable, score, parts, rows: group.dmg?.length ?? 0 };
   });
 }
 
@@ -206,20 +227,17 @@ export function buildPlayerHistory(matches, dist) {
       const j = g.player.job ?? '';
       jobs.set(j, (jobs.get(j) ?? 0) + 1);
     }
-    // 実力：同じ役割の中で比べられた試合の成績の平均（なければ参考として全試合）
+    // 同じ役割の中で比べられた試合だけを使う（なければ参考として全試合）
     const fair = h.games.filter((g) => g.reliable && g.score != null);
     const perfGames = fair.length ? fair : h.games.filter((g) => g.score != null);
     const perf = mean(perfGames.map((g) => g.score));
-    // 一緒のときの勝率・敵のときにこっちが負けた率（補正後、0〜100）
+    // スコア：試合のスコアの平均を、試合数が少ないうちは 50 に寄せる
+    const score = perfGames.length
+      ? (perf * perfGames.length + 50 * SCORE_PRIOR) / (perfGames.length + SCORE_PRIOR)
+      : null;
+    // 組んだときの勝率・敵のときにこっちが負けた率（補正後、0〜100）。並べ替えに使う
     const allyScore = ally.length ? adjustedRate(allyWins, ally.length, myWinRate) * 100 : null;
     const enemyScore = enemy.length ? adjustedRate(enemyLosses, enemy.length, 1 - myWinRate) * 100 : null;
-    // スコア：あるものだけで、重みを付けて平均する
-    const parts = [
-      [perf, PLAYER_WEIGHTS.perf],
-      [allyScore, PLAYER_WEIGHTS.ally],
-      [enemyScore, PLAYER_WEIGHTS.enemy],
-    ].filter(([v]) => v != null);
-    const wsum = parts.reduce((acc, [, w]) => acc + w, 0);
     Object.assign(h, {
       n: h.games.length,
       allyN: ally.length,
@@ -236,7 +254,7 @@ export function buildPlayerHistory(matches, dist) {
       perf,
       perfN: perfGames.length,
       perfFair: fair.length > 0,
-      score: wsum ? parts.reduce((acc, [v, w]) => acc + v * w, 0) / wsum : null,
+      score,
       confidence: confidenceOf(h.games.length),
       jobs: [...jobs.entries()].sort((a, b) => b[1] - a[1]).map(([job, n]) => ({ job: job || null, n })),
       tier: h.games[0].player.tier,

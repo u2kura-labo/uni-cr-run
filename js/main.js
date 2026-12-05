@@ -5,7 +5,7 @@ import {
   applyFilter, summary, groupBy, peerComparison,
   buildPlayerHistory, buildDistribution, scoreMatch, selfScore, playerKey, selfKey, byTier,
   expectedWinRate, luckOf, luckBalance,
-  PERF_WEIGHTS, PLAYER_WEIGHTS, ROLE_LABELS, WINRATE_PRIOR,
+  PERF_WEIGHTS, SCORE_PRIOR, ROLE_LABELS, WINRATE_PRIOR,
 } from './stats.js';
 import { lineChart, barChart, divergingChart, showTooltip, hideTooltip } from './charts.js';
 import { jobName, roleGroup } from './jobs.js';
@@ -506,7 +506,7 @@ function pastCell(p) {
   if (p.self) return '';
   const hist = state.history.get(playerKey(p));
   if (!hist || hist.n <= 1) return h('span', { class: 'muted' }, '初');
-  return h('span', { title: `${hist.confidence.label}・スコア（実力・一緒のときの勝率・敵のときに負けた率）` }, `${hist.n} 戦・${f.int(hist.score)}`);
+  return h('span', { title: `${hist.confidence.label}・スコア（試合のスコアの平均。回数が少ないうちは 50 に寄せる）` }, `${hist.n} 戦・${f.int(hist.score)}`);
 }
 
 // ---------- スコアの内訳 ----------
@@ -517,11 +517,11 @@ function weightText(weights, labels) {
   return Object.entries(weights).map(([k, w]) => `${labels[k]} ${Math.round(w * 100)}%`).join('・');
 }
 
-const PERF_LABELS = { dmg: '与ダメ', d: 'デス（少ないほど良い）', k: 'キル', a: 'アシスト' };
-const PLAYER_LABELS = { perf: '実力', ally: '一緒のときの勝率', enemy: '敵のときにこっちが負けた率' };
+const PERF_LABELS = { dmg: '与ダメ', d: 'デス（少ないほど良い）', k: 'キル' };
+const OUTCOME_LABELS = { win: '勝った側', lose: '負けた側' };
 
 function scoreRuleText() {
-  return `試合のスコア：与ダメ・デス・キル・アシストが、読み込んだ全データの同じ役割（DPS・タンク・ヒーラー）の中で下から何 % の位置か（0〜100、50 = 真ん中）。重み：${weightText(PERF_WEIGHTS, PERF_LABELS)}。* はジョブが分からず全員の中で比べた参考値。`;
+  return `試合のスコア：与ダメ・デス・キルが、読み込んだ全データの「同じ役割（DPS・タンク・ヒーラー）で、同じく勝った（負けた）側」の中で下から何 % の位置か（0〜100、50 = 真ん中）。重み：${weightText(PERF_WEIGHTS, PERF_LABELS)}。* はジョブが分からず全員の中で比べた参考値。`;
 }
 
 // 1 項目を「同じ役割の中でどのくらいの位置か」の文にする
@@ -538,7 +538,7 @@ function scoreReasonRows(sc) {
   const highs = sorted.filter((x) => x.pct >= 65);
   const lows = sorted.filter((x) => x.pct <= 35).reverse();
   return [
-    { value: `スコア ${f.int(sc.score)}`, label: sc.reliable ? `全データの${ROLE_LABELS[sc.role]}（${sc.rows} 件）の中の位置` : `ジョブ不明のため、全員（${sc.rows} 件）の中の位置（参考）` },
+    { value: `スコア ${f.int(sc.score)}`, label: sc.reliable ? `全データの${OUTCOME_LABELS[sc.outcome]}の${ROLE_LABELS[sc.role]}（${sc.rows} 件）の中の位置` : `ジョブ不明のため、${OUTCOME_LABELS[sc.outcome]}の全員（${sc.rows} 件）の中の位置（参考）` },
     highs.length ? { value: '良かった', label: highs.map(partText).join('、') } : null,
     lows.length ? { value: '低かった', label: lows.map(partText).join('、') } : null,
     !highs.length && !lows.length ? { value: '真ん中くらい', label: sorted.map(partText).join('、') } : null,
@@ -639,10 +639,10 @@ function indexExplanation() {
   return h('details', { class: 'explain' },
     h('summary', {}, 'スコアの決め方'),
     h('p', {}, scoreRuleText()),
-    h('p', {}, `プレイヤーのスコア：${weightText(PLAYER_WEIGHTS, PLAYER_LABELS)} を合わせたもの（0〜100）。実力はその人の試合のスコアの平均（ジョブが分かっている試合だけ）。味方・敵のどちらかになったことしかない人は、あるものだけで出します。`),
-    h('p', {}, `勝率は、試合数が少ないうちは普段の勝率に寄せて補正します（${WINRATE_PRIOR} 試合分）。3 試合で 3 連勝しても大きな値にはならず、試合数が増えるほど実際の値に近づきます。会った回数が多いほど信頼できます（参考：3 回以下 / 中：4〜9 / 高：10 以上）。`),
-    h('p', {}, '並べ替えは、選んだ項目の補正後の値でそのまま並びます。表に出している % は補正前の実際の値なので、'
-      + '「100%（1 試合）」より「60%（10 試合）」が上に来ることがあります。'),
+    h('p', {}, `プレイヤーのスコア：その人の試合のスコアの平均（0〜100、ジョブが分かっている試合だけ）。1 試合だけの値は偶然が大きいので、${SCORE_PRIOR} 試合分の 50 を足して平均します。1 試合で 90 を出した人は 63、5 試合続けて 90 なら 79 になります。`),
+    h('p', {}, '勝率はスコアに入れません。過去の記録で確かめたところ、その人と当たったときの勝ち負けは、次に当たったときの勝ち負けをほとんど言い当てられませんでした。'),
+    h('p', {}, `この人の勝率：自分と当たった試合で、その人のチームが勝った割合（味方のときは自分も勝ち、敵のときは自分が負け）。会った回数が多いほど信頼できます（参考：3 回以下 / 中：4〜9 / 高：10 以上）。`),
+    h('p', {}, `「組むと勝ちやすい順」の並べ替えは、組んだときの勝率を、試合数が少ないうちは普段の勝率に寄せて補正した値（${WINRATE_PRIOR} 試合分）で並べます。`),
   );
 }
 
@@ -666,19 +666,16 @@ function renderPlayers() {
   fill($('#players-list'), h('div', { class: 'table-scroll' }, h('table', { class: 'data players' },
     h('thead', {}, h('tr', {},
       h('th', {}, 'キャラクター'), h('th', {}, 'ワールド'), h('th', {}, 'よく使うジョブ'),
-      h('th', { class: 'num' }, '会った回数'), h('th', { class: 'num' }, '一緒のときの勝率'),
-      h('th', { class: 'num' }, '敵のときに負けた率'),
-      h('th', { class: 'num', title: '試合のスコアの平均' }, '実力'),
-      h('th', { class: 'num', title: '実力・一緒のときの勝率・敵のときに負けた率を合わせたもの' }, 'スコア'),
+      h('th', { class: 'num' }, '会った回数'),
+      h('th', { class: 'num', title: '自分と当たった試合で、この人のチームが勝った割合（味方・敵の両方）' }, 'この人の勝率'),
+      h('th', { class: 'num', title: '試合のスコアの平均。回数が少ないうちは 50 に寄せる' }, 'スコア'),
     )),
     h('tbody', {}, shown.map((p) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => openPlayer(p.key), onkeydown: (e) => { if (e.key === 'Enter') openPlayer(p.key); } },
       h('td', {}, p.name),
       h('td', {}, p.world),
       h('td', {}, p.jobs.slice(0, 2).map((j) => jobName(j.job)).join('、')),
       h('td', { class: 'num' }, p.n),
-      h('td', { class: 'num' }, p.allyN ? `${f.pct(p.allyWinRate)}（${p.allyN}）` : '–'),
-      h('td', { class: 'num' }, p.enemyN ? `${f.pct(p.enemyLossRate)}（${p.enemyN}）` : '–'),
-      h('td', { class: 'num' }, f.int(p.perf), p.perfFair ? '' : '*'),
+      h('td', { class: 'num', title: `味方 ${p.allyN} 試合・敵 ${p.enemyN} 試合` }, f.pct(p.theirWinRate)),
       h('td', { class: 'num' }, scoreCell(p.score, p.perfFair), h('span', { class: `conf c${p.confidence.level}`, title: `${p.confidence.label}（${p.n} 回）` })),
     ))),
   )), list.length > shown.length ? h('p', { class: 'muted' }, `ほか ${list.length - shown.length} 人。名前で検索してください。`) : null, indexExplanation());
@@ -706,8 +703,7 @@ function openPlayer(key) {
       h('button', { type: 'button', class: 'icon', 'aria-label': '閉じる', onclick: () => dlg.close() }, '×'),
     ),
     h('div', { class: 'stats small' },
-      kpi('スコア', f.int(p.score), verdict),
-      kpi('実力', f.int(p.perf), `試合のスコアの平均（${p.perfN} 試合）${p.perfFair ? '' : '・参考値'}`),
+      kpi('スコア', f.int(p.score), `${verdict}　試合のスコアの平均 ${f.int(p.perf)}（${p.perfN} 試合）${p.perfFair ? '' : '・参考値'}`),
       kpi('会った回数', `${p.n} 回`, `味方 ${p.allyN}・敵 ${p.enemyN}`),
       kpi('この人の勝率', f.pct(p.theirWinRate),
         `味方のとき ${p.allyN ? `${f.pct(p.allyWinRate)}（${p.allyN} 試合）` : '–'}・敵のとき ${p.enemyN ? `${f.pct(p.enemyLossRate)}（${p.enemyN} 試合）` : '–'}`),
