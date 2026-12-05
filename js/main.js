@@ -333,32 +333,54 @@ function avgScore(matches) {
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
 }
 
-// 直近 10 試合の勝率の推移：1 試合ごとに「ここまでの勝率」を打つ（最後の点が直近 10 試合の勝率）
-const TREND_MATCHES = 10;
+// 勝率の推移：期間内の全試合について、その試合までの「直近 10 試合の勝率」（移動勝率）を打つ。
+// 直近 10 試合だけを 1 試合目からの累積で描いていたときは、最初の 1〜2 試合で 100% や 0% に振れて
+// あとは平らになるだけで、調子の波が見えなかった。
+const TREND_WINDOW = 10;
 
 function renderTrend(matches) {
-  const recent = [...matches].sort((a, b) => a.time - b.time).slice(-TREND_MATCHES);
-  let wins = 0;
-  const points = recent.map((m, i) => {
-    if (m.result === 'win') wins++;
-    const n = i + 1;
+  const sorted = [...matches].filter((m) => m.result === 'win' || m.result === 'lose').sort((a, b) => a.time - b.time);
+  const points = sorted.map((m, i) => {
+    const window = sorted.slice(Math.max(0, i - TREND_WINDOW + 1), i + 1);
+    const wins = window.filter((w) => w.result === 'win').length;
+    const n = window.length;
+    // 10 試合たまるまでは線を引かない（1〜2 試合で 100% や 0% に振れて目立つだけなので）。全体が 10 試合に満たないときは、そこまでの勝率で引く
+    const enough = n === TREND_WINDOW || sorted.length < TREND_WINDOW;
     return {
-      x: n,
-      y: wins / n,
+      x: i + 1,
+      y: enough ? wins / n : null,
       cls: m.result,
       tip: [
-        { value: f.pct(wins / n), label: `${n} 試合目までの勝率（${wins} 勝 ${n - wins} 敗）`, key: 'line-key' },
+        enough
+          ? { value: f.pct(wins / n), label: `直近 ${n} 試合の勝率（${wins} 勝 ${n - wins} 敗）`, key: 'line-key' }
+          : { value: '—', label: `${i + 1} 試合目（${TREND_WINDOW} 試合たまってから線を引きます）` },
         { value: RESULT_NAMES[m.result], label: `${f.dateTime(m.time)}・${jobName(m.self.job)}${m.map ? `・${m.map}` : ''}` },
       ],
     };
   });
+  const wins = sorted.filter((m) => m.result === 'win').length;
+  const overall = sorted.length ? wins / sorted.length : null;
   lineChart($('#trend-chart'), points, {
-    ref: 0.5,
-    dots: true,
+    ref: overall,
+    refLabel: overall == null ? '' : `期間の勝率 ${f.pct(overall)}`,
+    strip: true,
     endLabel: f.pct(points.at(-1)?.y),
-    xLabel: '試合',
-    ariaLabel: `直近 ${recent.length} 試合の勝率の推移`,
+    xTicks: dayTicks(sorted),
+    ariaLabel: `${sorted.length} 試合の、直近 ${TREND_WINDOW} 試合の勝率の推移`,
   });
+}
+
+// 横軸の目盛り：日付が変わった最初の試合に、その日付を出す（多すぎるときは間引く）
+function dayTicks(sorted) {
+  const ticks = [];
+  let last = '';
+  sorted.forEach((m, i) => {
+    const day = f.day(m.time);
+    if (day !== last) ticks.push({ x: i + 1, label: day });
+    last = day;
+  });
+  const every = Math.ceil(ticks.length / 6);
+  return ticks.filter((_, i) => i % every === 0);
 }
 
 function groupTable(groups, keyHeader, keyLabel) {

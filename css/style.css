@@ -353,6 +353,9 @@ main {
 .chart .grid { stroke: var(--grid); stroke-width: 1; }
 .chart .axis { stroke: var(--axis); stroke-width: 1; }
 .chart .ref { stroke: var(--muted); stroke-width: 1; }
+.chart .ref-label { fill: var(--text-2); font-size: 11px; }
+.chart .strip.win { fill: var(--good); }
+.chart .strip.lose { fill: var(--critical); }
 .chart .tick { fill: var(--text-2); font-family: var(--font-num); font-size: 11px; font-variant-numeric: tabular-nums; }
 .chart .cat-label { fill: var(--text-2); font-size: 12px; }
 .chart .value-label {

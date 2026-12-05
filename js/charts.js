@@ -46,11 +46,14 @@ function niceSteps(max, count = 4) {
 }
 
 // 1系列の折れ線。y は 0〜1 の割合。
-// points: [{ x, y, tip: rows[] }], opts: { ref, refLabel, endLabel, xLabel }
+// points: [{ x, y, cls, tip: rows[] }]
+// opts: { ref, refLabel, endLabel, xLabel, xTicks: [{ x, label }], strip }
+//   strip：グラフの下の帯に、点ごとの勝ち負けを 1 本ずつ並べる（cls が win なら上向き、lose なら下向き）
+const STRIP = 30;
 export function lineChart(container, points, opts = {}) {
   const width = Math.max(container.clientWidth, 280);
-  const height = 220;
-  const m = { top: 16, right: 44, bottom: 28, left: 40 };
+  const height = 220 + (opts.strip ? STRIP : 0);
+  const m = { top: 16, right: 44, bottom: 28 + (opts.strip ? STRIP : 0), left: 40 };
   const iw = width - m.left - m.right;
   const ih = height - m.top - m.bottom;
   const xMin = points[0]?.x ?? 1;
@@ -68,25 +71,41 @@ export function lineChart(container, points, opts = {}) {
   }
   if (opts.ref != null) {
     svg.append(s('line', { x1: m.left, x2: m.left + iw, y1: y(opts.ref), y2: y(opts.ref), class: 'ref' }));
+    if (opts.refLabel) svg.append(s('text', { x: m.left + 6, y: y(opts.ref) - 6, class: 'ref-label' }, opts.refLabel));
   }
 
-  // x 軸の目盛り（試合番号）
-  for (const t of niceSteps(xMax, Math.min(5, xMax)).filter((v) => v >= xMin)) {
-    svg.append(s('text', { x: x(t), y: height - 8, class: 'tick', 'text-anchor': 'middle' }, String(t)));
+  // 勝ち負けの並び：グラフの下の帯に、1 試合 1 本
+  if (opts.strip && points.length) {
+    const mid = m.top + ih + STRIP / 2 + 2;
+    const w = Math.max(1.5, Math.min(10, (iw / Math.max(1, xMax - xMin)) * 0.7));
+    svg.append(s('line', { x1: m.left, x2: m.left + iw, y1: mid + 0.5, y2: mid + 0.5, class: 'grid' }));
+    for (const p of points) {
+      if (p.cls !== 'win' && p.cls !== 'lose') continue;
+      const up = p.cls === 'win';
+      svg.append(s('rect', { x: x(p.x) - w / 2, y: up ? mid - 10 : mid + 1, width: w, height: 9, rx: Math.min(1.5, w / 2), class: `strip ${p.cls}` }));
+    }
   }
-  svg.append(s('text', { x: m.left + iw, y: height - 8, class: 'tick', 'text-anchor': 'end', dx: 40 }, opts.xLabel ?? ''));
 
-  if (points.length > 0) {
-    const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.x).toFixed(1)},${y(p.y).toFixed(1)}`).join('');
+  // x 軸の目盛り（指定がなければ試合番号）
+  const xTicks = opts.xTicks ?? niceSteps(xMax, Math.min(5, xMax)).filter((v) => v >= xMin).map((v) => ({ x: v, label: String(v) }));
+  for (const t of xTicks) {
+    svg.append(s('text', { x: x(t.x), y: height - 8, class: 'tick', 'text-anchor': 'middle' }, t.label));
+  }
+  if (opts.xLabel) svg.append(s('text', { x: m.left + iw, y: height - 8, class: 'tick', 'text-anchor': 'end', dx: 40 }, opts.xLabel));
+
+  // y が null の点は線を引かない（帯とツールチップだけに出す）
+  const drawn = points.filter((p) => p.y != null);
+  if (drawn.length > 0) {
+    const d = drawn.map((p, i) => `${i ? 'L' : 'M'}${x(p.x).toFixed(1)},${y(p.y).toFixed(1)}`).join('');
     svg.append(
-      s('path', { d: `${d}L${x(points.at(-1).x)},${y(0)}L${x(points[0].x)},${y(0)}Z`, class: 'area' }),
+      s('path', { d: `${d}L${x(drawn.at(-1).x)},${y(0)}L${x(drawn[0].x)},${y(0)}Z`, class: 'area' }),
       s('path', { d, class: 'line' }),
     );
     // opts.dots：各点に印を付ける（点ごとの class で色を変えられる）
     if (opts.dots) {
-      for (const p of points) svg.append(s('circle', { cx: x(p.x), cy: y(p.y), r: 4, class: `dot ${p.cls ?? ''}` }));
+      for (const p of drawn) svg.append(s('circle', { cx: x(p.x), cy: y(p.y), r: 4, class: `dot ${p.cls ?? ''}` }));
     }
-    const last = points.at(-1);
+    const last = drawn.at(-1);
     svg.append(
       s('circle', { cx: x(last.x), cy: y(last.y), r: 4, class: `dot ${last.cls ?? ''}` }),
       s('text', { x: x(last.x) + 8, y: y(last.y), class: 'end-label', 'dominant-baseline': 'middle' }, opts.endLabel ?? ''),
@@ -94,9 +113,9 @@ export function lineChart(container, points, opts = {}) {
   }
 
   // クロスヘア：ポインタに一番近い試合に吸い付く
-  const cross = s('line', { y1: m.top, y2: m.top + ih, class: 'crosshair', visibility: 'hidden' });
+  const cross = s('line', { y1: m.top, y2: m.top + ih + (opts.strip ? STRIP : 0), class: 'crosshair', visibility: 'hidden' });
   const focusDot = s('circle', { r: 4, class: 'dot', visibility: 'hidden' });
-  const hit = s('rect', { x: m.left, y: m.top, width: iw, height: ih, fill: 'transparent', tabindex: 0 });
+  const hit = s('rect', { x: m.left, y: m.top, width: iw, height: ih + (opts.strip ? STRIP : 0), fill: 'transparent', tabindex: 0 });
   svg.append(cross, focusDot, hit);
 
   let focusIndex = points.length - 1;
@@ -107,9 +126,9 @@ export function lineChart(container, points, opts = {}) {
     cross.setAttribute('x1', x(p.x));
     cross.setAttribute('x2', x(p.x));
     focusDot.setAttribute('cx', x(p.x));
-    focusDot.setAttribute('cy', y(p.y));
+    if (p.y != null) focusDot.setAttribute('cy', y(p.y));
     cross.setAttribute('visibility', 'visible');
-    focusDot.setAttribute('visibility', 'visible');
+    focusDot.setAttribute('visibility', p.y != null ? 'visible' : 'hidden');
     showTooltip(clientX, clientY, p.tip);
   }
   function blur() {

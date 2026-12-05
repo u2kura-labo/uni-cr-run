@@ -7,24 +7,24 @@
   <meta name="description" content="クリスタルコンフリクトの戦績ビューア。データはこのブラウザの中だけに保存されます。">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <!-- version:start（scripts/stamp.mjs が書く。手で直さない） -->
-  <link rel="stylesheet" href="css/style.css?v=29b53c3a9f">
+  <link rel="stylesheet" href="css/style.css?v=77ed1a598e">
   <script type="importmap">
   {
     "imports": {
-      "./js/charts.js": "./js/charts.js?v=3b2c160a95",
+      "./js/charts.js": "./js/charts.js?v=04e8d3cf77",
       "./js/dedupe.js": "./js/dedupe.js?v=fba9b1088b",
       "./js/dom.js": "./js/dom.js?v=1bd36d0bf0",
       "./js/edits.js": "./js/edits.js?v=99661c8c06",
       "./js/format.js": "./js/format.js?v=dfbfb7822f",
       "./js/jobs.js": "./js/jobs.js?v=88c7f3c28b",
-      "./js/main.js": "./js/main.js?v=51ab2e3d1a",
+      "./js/main.js": "./js/main.js?v=fea92242c7",
       "./js/schema.js": "./js/schema.js?v=0c5d799517",
       "./js/stats.js": "./js/stats.js?v=fa7a780c10",
       "./js/store.js": "./js/store.js?v=15486ff49d"
     }
   }
   </script>
-  <script type="module" src="js/main.js?v=51ab2e3d1a"></script>
+  <script type="module" src="js/main.js?v=fea92242c7"></script>
   <!-- version:end -->
 </head>
 <body>
@@ -108,7 +108,7 @@
 
           <section class="card">
             <h2>勝率の推移</h2>
-            <p class="muted">直近 10 試合を 1 試合ずつ。各点は、そこまでの勝率（青緑 = 勝ち、朱 = 負け）。横線は 50%。</p>
+            <p class="muted">各点は、その試合までの直近 10 試合の勝率。横線は期間全体の勝率。下の帯は 1 試合ずつの勝敗（上 = 勝ち、下 = 負け）。</p>
             <div id="trend-chart" class="chart-box"></div>
           </section>
         </div>
