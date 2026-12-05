@@ -433,16 +433,41 @@ function renderGroups(matches) {
   winRateBars($('#tier-chart'), tiers, tierLabel, 'ランク別');
   fill($('#tier-table'), groupTable(tiers, 'ランク', tierLabel));
   // 時間帯：朝 5 時を 1 日の始まりにして 3 時間ずつ（深夜 2〜5 時が一番あと）。時刻の順に並べる
-  const hours = groupBy(matches, (m) => Math.floor(((new Date(m.time).getHours() - HOUR_START + 24) % 24) / HOUR_SPAN))
+  const hours = groupBy(matches, (m) => Math.floor(((new Date(m.time).getHours() - DAY_CUTOFF_HOURS + 24) % 24) / HOUR_SPAN))
     .sort((a, b) => a.key - b.key);
   winRateBars($('#hour-chart'), hours, hourLabel, '時間帯別');
   fill($('#hour-table'), groupTable(hours, '時間帯', hourLabel));
+  // 曜日：月曜から並べる
+  const weekdayLabel = (k) => `${WEEKDAYS[(k + 1) % 7]}曜`;
+  const weekdays = groupBy(matches, (m) => (new Date(m.time - DAY_CUTOFF_HOURS * 3600 * 1000).getDay() + 6) % 7)
+    .sort((a, b) => a.key - b.key);
+  winRateBars($('#weekday-chart'), weekdays, weekdayLabel, '曜日別');
+  fill($('#weekday-table'), groupTable(weekdays, '曜日', weekdayLabel));
+  // その日の何試合目か
+  const nthOf = new Map();
+  const perDay = new Map();
+  for (const m of [...matches].sort((a, b) => a.time - b.time)) {
+    const day = playDay(m.time).key;
+    const n = (perDay.get(day) ?? 0) + 1;
+    perDay.set(day, n);
+    nthOf.set(m, n);
+  }
+  const nths = groupBy(matches, (m) => NTH_BANDS.findIndex((b) => nthOf.get(m) <= b.to)).sort((a, b) => a.key - b.key);
+  const nthLabel = (k) => NTH_BANDS[k].label;
+  winRateBars($('#nth-chart'), nths, nthLabel, 'その日の何試合目か');
+  fill($('#nth-table'), groupTable(nths, '試合目', nthLabel));
 }
 
-const HOUR_START = 5;
+const NTH_BANDS = [
+  { to: 3, label: '1〜3' },
+  { to: 6, label: '4〜6' },
+  { to: 9, label: '7〜9' },
+  { to: 14, label: '10〜14' },
+  { to: Infinity, label: '15〜' },
+];
 const HOUR_SPAN = 3;
 function hourLabel(band) {
-  const from = (HOUR_START + band * HOUR_SPAN) % 24;
+  const from = (DAY_CUTOFF_HOURS + band * HOUR_SPAN) % 24;
   return `${from}〜${(from + HOUR_SPAN) % 24 || 24} 時`;
 }
 
