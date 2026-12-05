@@ -5,7 +5,7 @@
 
 ## 使い方
 
-1. [Releases](https://github.com/u2kura-labo/uni-cr-run/releases/latest) から `ConflictRecordCapture.exe` をダウンロードして起動する（インストール不要、.NET も不要）
+1. [Releases](https://github.com/u2kura-labo/uni-cr-run/releases/latest) から `ConflictRecordCapture_ver（版）.exe` をダウンロードして起動する（インストール不要、.NET も不要。名前の後ろの番号で、どの版かが分かる）
 2. 最初に出る設定で、自分のキャラクター名を入れる
 3. FF14 を「ボーダーレスウィンドウ（仮想フルスクリーン）」か「ウィンドウモード」にする（フルスクリーンだとボタンが上に出せない）
 4. リザルト画面で、クリスタルのボタン（またはホットキー、初期値 `Ctrl+Shift+F12`）を押す
@@ -133,7 +133,7 @@ dotnet publish src/UniCrCapture -c Release    # 1 ファイルの exe（win-x64�
 ### リリース
 
 `.github/workflows/capture-tool.yml` が、main への push でテストと exe のビルドを行う（Actions の成果物に exe が付く）。
-`tool-v0.1.0` のようなタグを push すると、GitHub Releases に exe を公開する。ビューアのダウンロードボタンは `releases/latest` を指しているので、公開すれば自動で最新版になる。
+`tool-v0.1.0` のようなタグを push すると、GitHub Releases に `ConflictRecordCapture_ver0.1.0.exe` の名前で exe を公開する。ビューアのダウンロードボタンは、開いたときに最新のリリースの exe を探して指すので、公開すれば自動で最新版になる（探せないときはリリースのページを開く）。
 
 ```bash
 git tag tool-v0.1.0

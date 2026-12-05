@@ -1,7 +1,8 @@
 # キャプチャツール（Windows アプリ）のビルド。
 # - main への push / PR：テストして exe を作り、Actions の成果物に置く
 # - tool-v* のタグ（例：tool-v0.1.0）：さらに GitHub Releases に exe を公開する
-#   ビューアのダウンロードボタンは releases/latest を指すので、公開すれば自動で最新版になる
+#   公開する exe の名前は ConflictRecordCapture_ver0.1.0.exe のように版の番号を付ける
+#   ビューアのダウンロードボタンは、開いたときに最新のリリースの exe を探して指すので、公開すれば自動で最新版になる
 name: capture-tool
 
 on:
@@ -53,6 +54,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME publish/ConflictRecordCapture.exe `
+          $exe = "publish/ConflictRecordCapture_ver${{ steps.version.outputs.version }}.exe"
+          Copy-Item publish/ConflictRecordCapture.exe $exe
+          gh release create $env:GITHUB_REF_NAME $exe `
             --title "Conflict Record Capture $env:GITHUB_REF_NAME" `
             --notes-file RELEASE_NOTES.md

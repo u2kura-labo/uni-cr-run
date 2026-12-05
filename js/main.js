@@ -822,6 +822,28 @@ function setupTheme() {
   });
 }
 
+// キャプチャツールのダウンロード：exe の名前に版の番号が付く（ConflictRecordCapture_ver0.8.0.exe）ので、
+// 決まった URL では指せない。開いたときに最新のリリースから exe を探してボタンに入れる。
+// 探せなかったとき（通信できない・回数制限など）は、ボタンはリリースのページを開くだけ。
+const RELEASE_API = 'https://api.github.com/repos/u2kura-labo/uni-cr-run/releases/latest';
+
+async function setupToolDownload() {
+  const links = document.querySelectorAll('a.tool-download');
+  if (!links.length) return;
+  try {
+    const res = await fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json' } });
+    if (!res.ok) return;
+    const release = await res.json();
+    const exe = (release.assets ?? []).find((a) => /\.exe$/i.test(a.name));
+    if (!exe) return;
+    const version = String(release.tag_name ?? '').replace(/^tool-v/, '');
+    for (const a of links) {
+      a.href = exe.browser_download_url;
+      if (version) a.title = `${a.title || 'キャプチャツール'}（ver${version}）`;
+    }
+  } catch { /* リリースのページを開くままにする */ }
+}
+
 function setupImport() {
   const input = $('#file');
   input.addEventListener('change', async () => {
@@ -955,6 +977,7 @@ function setupResize() {
 }
 
 setupTheme();
+setupToolDownload();
 setupImport();
 setupFilters();
 setupTabs();
