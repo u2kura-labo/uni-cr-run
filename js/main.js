@@ -1,11 +1,12 @@
 import { parseJsonl, normalizeMatch, TEAMS } from './schema.js';
-import { loadAll, addRecords, clearAll } from './store.js';
+import { loadAll, addRecords, clearAll, setEdits } from './store.js';
+import { applyEdits, hasEdits, EDIT_KINDS } from './edits.js';
 import { MatchIndex } from './dedupe.js';
 import {
   applyFilter, summary, groupBy, peerComparison,
   buildPlayerHistory, buildDistribution, scoreMatch, selfScore, playerKey, selfKey, byTier,
   expectedWinRate, luckOf, luckBalance,
-  PERF_WEIGHTS, SCORE_PRIOR, ROLE_LABELS, WINRATE_PRIOR,
+  PERF_WEIGHTS, SCORE_PRIOR, ROLE_LABELS, WINRATE_PRIOR, MIN_JOB_ROWS,
 } from './stats.js';
 import { lineChart, barChart, divergingChart, showTooltip, hideTooltip } from './charts.js';
 import { jobName, roleGroup } from './jobs.js';
@@ -44,11 +45,12 @@ async function reload() {
   for (const rec of stored) {
     let m;
     try {
-      m = normalizeMatch(rec.raw);
+      m = normalizeMatch(applyEdits(rec.raw, rec.edits));
     } catch {
       broken++;
       continue;
     }
+    m.edits = rec.edits ?? null;
     if (index.find(m)) continue;
     index.add(m);
     matches.push(m);
@@ -72,6 +74,11 @@ async function importText(text, sourceName) {
   for (const rec of records) {
     const m = normalizeMatch(rec.raw);
     const reason = index.find(m);
+    // 同じ id の試合は、中身が変わっていれば新しい中身にする（ジョブを書き足したファイルを読み込み直したとき）
+    if (reason === 'id') {
+      fresh.push(rec);
+      continue;
+    }
     if (reason) {
       skipped[reason]++;
       continue;
@@ -79,10 +86,11 @@ async function importText(text, sourceName) {
     index.add(m);
     fresh.push(rec);
   }
-  const { added, duplicates } = await addRecords(fresh);
+  const { added, updated, duplicates } = await addRecords(fresh);
   skipped.id += duplicates;
 
   const parts = [`${sourceName}：${added} 試合を追加しました`];
+  if (updated) parts.push(`${updated} 試合は取り込み済みの記録を新しい中身にしました（画面から直した勝ち負けはそのままです）`);
   if (skipped.id) parts.push(`${skipped.id} 試合は取り込み済みでした`);
   if (skipped.content) parts.push(`${skipped.content} 試合は中身が同じ試合がすでにあったので飛ばしました`);
   if (skipped.near) parts.push(`${skipped.near} 試合はほぼ同じ試合（同じ顔ぶれ・近い時刻・数字の 9 割以上が一致）がすでにあったので飛ばしました`);
@@ -105,7 +113,7 @@ async function importFiles(files) {
 async function exportAll() {
   const stored = await loadAll();
   const lines = stored
-    .map((rec) => rec.raw)
+    .map((rec) => applyEdits(rec.raw, rec.edits)) // 画面から直した内容は、直したあとの形で書き出す
     .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts))
     .map((raw) => JSON.stringify(raw));
   const blob = new Blob([lines.join('\n') + '\n'], { type: 'application/x-ndjson' });
@@ -521,7 +529,7 @@ const PERF_LABELS = { dmg: '与ダメ', d: 'デス（少ないほど良い）', 
 const OUTCOME_LABELS = { win: '勝った側', lose: '負けた側' };
 
 function scoreRuleText() {
-  return `試合のスコア：与ダメ・デス・キルが、読み込んだ全データの「同じ役割（DPS・タンク・ヒーラー）で、同じく勝った（負けた）側」の中で下から何 % の位置か（0〜100、50 = 真ん中）。重み：${weightText(PERF_WEIGHTS, PERF_LABELS)}。* はジョブが分からず全員の中で比べた参考値。`;
+  return `試合のスコア：与ダメ・デス・キルが、読み込んだ全データの「同じジョブで、同じく勝った（負けた）側」の中で下から何 % の位置か（0〜100、50 = 真ん中）。ジョブによって得意な数字が違うので、ジョブごとに比べます。そのジョブの記録がまだ ${MIN_JOB_ROWS} 件に満たないときは、同じ役割（DPS・タンク・ヒーラー）の中で比べます。重み：${weightText(PERF_WEIGHTS, PERF_LABELS)}。* は役割も分からず全員の中で比べた参考値。`;
 }
 
 // 1 項目を「同じ役割の中でどのくらいの位置か」の文にする
@@ -538,7 +546,8 @@ function scoreReasonRows(sc) {
   const highs = sorted.filter((x) => x.pct >= 65);
   const lows = sorted.filter((x) => x.pct <= 35).reverse();
   return [
-    { value: `スコア ${f.int(sc.score)}`, label: sc.reliable ? `全データの${OUTCOME_LABELS[sc.outcome]}の${ROLE_LABELS[sc.role]}（${sc.rows} 件）の中の位置` : `ジョブ不明のため、${OUTCOME_LABELS[sc.outcome]}の全員（${sc.rows} 件）の中の位置（参考）` },
+    { value: `スコア ${f.int(sc.score)}`, label: sc.basis === 'job' ? `全データの${OUTCOME_LABELS[sc.outcome]}の${jobName(sc.player.job)}（${sc.rows} 件）の中の位置`
+      : sc.reliable ? `全データの${OUTCOME_LABELS[sc.outcome]}の${ROLE_LABELS[sc.role]}（${sc.rows} 件）の中の位置（このジョブの記録がまだ少ないため役割で比較）` : `ジョブ不明のため、${OUTCOME_LABELS[sc.outcome]}の全員（${sc.rows} 件）の中の位置（参考）` },
     highs.length ? { value: '良かった', label: highs.map(partText).join('、') } : null,
     lows.length ? { value: '低かった', label: lows.map(partText).join('、') } : null,
     !highs.length && !lows.length ? { value: '真ん中くらい', label: sorted.map(partText).join('、') } : null,
@@ -756,8 +765,29 @@ function showMatch(id) {
       ),
     ),
     scoreboard(m),
+    editBox(m),
   );
   raise(dlg);
+}
+
+// 勝ち負けを直す。元の記録は残したまま、直した内容だけを保存する
+function editBox(m) {
+  const edits = m.edits ?? {};
+  const toggle = async (kind) => {
+    const next = { ...edits, [kind]: !edits[kind] };
+    await setEdits(m.id, hasEdits(next) ? next : null);
+    await reload();
+    showMatch(m.id);
+  };
+  return h('details', { class: 'explain edit-box', open: hasEdits(edits) },
+    h('summary', {}, hasEdits(edits) ? '勝ち負けを直しました' : '勝ち負けが間違っているとき'),
+    h('p', { class: 'muted' }, '読み取りが間違っていたときに、ここで直せます。直した内容はこのブラウザに保存され、エクスポートにも入ります。'
+      + 'もう一度押すと元に戻ります。'),
+    h('div', { class: 'edit-actions' }, Object.entries(EDIT_KINDS).map(([kind, { label, note }]) =>
+      h('button', { type: 'button', class: edits[kind] ? '' : 'secondary', 'aria-pressed': String(Boolean(edits[kind])), title: note, onclick: () => toggle(kind) },
+        edits[kind] ? `${label}（直し済み・押すと戻す）` : label))),
+    h('ul', { class: 'muted' }, Object.values(EDIT_KINDS).map(({ label, note }) => h('li', {}, `${label}：${note}`))),
+  );
 }
 
 // 試合一覧のタブに移って、その試合の行まで動かす（行は押すとまたポップアップで開く）

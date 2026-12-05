@@ -491,6 +491,8 @@ tr.clickable { cursor: pointer; }
 .explain summary { cursor: pointer; color: var(--text); }
 .explain p { margin: 8px 0; max-width: 72ch; }
 .explain table { max-width: 420px; }
+.edit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.edit-box ul { margin: 4px 0; padding-left: 18px; }
 
 /* ---------- 試合詳細 ---------- */
 .scoreboard .team { margin-top: 14px; }

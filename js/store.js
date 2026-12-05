@@ -42,21 +42,46 @@ export async function loadAll() {
   return request(tx.objectStore(STORE).getAll());
 }
 
-// まだ保存していない id だけを追加する。返り値は { added, duplicates }。
+// まだ保存していない id は追加する。保存済みの id で中身が違うもの（ジョブを書き足したファイルなど）は、
+// 新しい中身で置き換える。画面から直した内容（edits）と取り込んだ時刻は残す。
+// 返り値は { added, updated, duplicates }。
 export async function addRecords(records) {
   const db = await openDb();
   const tx = db.transaction(STORE, 'readwrite');
   const store = tx.objectStore(STORE);
-  const existing = new Set(await request(store.getAllKeys()));
+  const existing = new Map((await request(store.getAll())).map((r) => [r.id, r]));
   let added = 0;
+  let updated = 0;
   for (const rec of records) {
-    if (existing.has(rec.id)) continue;
-    store.put({ id: rec.id, raw: rec.raw, importedAt: Date.now() });
-    existing.add(rec.id);
-    added++;
+    const old = existing.get(rec.id);
+    if (!old) {
+      const row = { id: rec.id, raw: rec.raw, importedAt: Date.now() };
+      store.put(row);
+      existing.set(rec.id, row);
+      added++;
+    } else if (JSON.stringify(old.raw) !== JSON.stringify(rec.raw)) {
+      const row = { ...old, raw: rec.raw };
+      store.put(row);
+      existing.set(rec.id, row);
+      updated++;
+    }
   }
   await done(tx);
-  return { added, duplicates: records.length - added };
+  return { added, updated, duplicates: records.length - added - updated };
+}
+
+// 画面から直した内容を保存する（null で元に戻す）
+export async function setEdits(id, edits) {
+  const db = await openDb();
+  const tx = db.transaction(STORE, 'readwrite');
+  const store = tx.objectStore(STORE);
+  const row = await request(store.get(id));
+  if (row) {
+    if (edits) row.edits = edits;
+    else delete row.edits;
+    store.put(row);
+  }
+  await done(tx);
 }
 
 export async function clearAll() {

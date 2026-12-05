@@ -89,8 +89,11 @@ export function byTier(matches) {
 // ---------- スコア ----------
 //
 // 1 試合のスコア：与ダメ・デス・キルが、読み込んだ全データの全プレイヤーのうち
-// 「同じ役割（DPS・タンク・ヒーラー）で、同じく勝った（負けた）側」の中で、下から何 % の位置か（0〜100、50 が真ん中）。
+// 「同じジョブで、同じく勝った（負けた）側」の中で、下から何 % の位置か（0〜100、50 が真ん中）。
 // デスは少ないほど高い。
+//
+// 同じジョブで比べるのは、ジョブによって得意な数字が違うため（召喚士は与ダメが高く出やすい、モンクはキルを取りやすい など）。
+// そのジョブの記録がまだ少ないときは、同じ役割（DPS・タンク・ヒーラー）の中で比べる。
 //
 // 勝った側・負けた側で分けて比べるのは、キルやデスはチームが勝ったかどうかで大きく変わるため。
 // 分けないと「勝ったチームにいた人」が強く見えるだけになる。
@@ -107,6 +110,8 @@ export const SCORE_PRIOR = 2;
 const LOWER_IS_BETTER = new Set(['d']);
 // 比べる相手（同じ役割・同じ勝ち負け）がこれより少ないときは、役割で分けずに全員の中の位置にする（参考値）
 const MIN_ROLE_ROWS = 20;
+// 同じジョブ・同じ勝ち負けの記録がこれだけあれば、ジョブの中で比べる（足りなければ役割の中で比べる）
+export const MIN_JOB_ROWS = 20;
 
 export const ROLE_LABELS = { dps: 'DPS', healer: 'ヒーラー', tank: 'タンク', unknown: '全員' };
 
@@ -121,23 +126,29 @@ export function playerWon(m, p) {
 
 const outcomeOf = (m, p) => (playerWon(m, p) ? 'win' : 'lose');
 
-// 全試合・全プレイヤーの値を、役割（と全員）× 勝ち負けごとに並べておく
+// 全試合・全プレイヤーの値を、ジョブ・役割（と全員）× 勝ち負けごとに並べておく
 export function buildDistribution(matches) {
-  const groups = {};
+  const groups = { jobs: {} };
   for (const role of ['dps', 'healer', 'tank', 'unknown']) groups[role] = { win: {}, lose: {} };
   for (const m of matches) {
     for (const p of m.players) {
       const role = roleGroup(p.job, p.role);
       const out = outcomeOf(m, p);
+      const job = p.job ? (groups.jobs[p.job] ??= { win: {}, lose: {} }) : null;
       for (const key of Object.keys(PERF_WEIGHTS)) {
         if (p[key] == null) continue;
         (groups.unknown[out][key] ??= []).push(p[key]);
         if (role) (groups[role][out][key] ??= []).push(p[key]);
+        if (job) (job[out][key] ??= []).push(p[key]);
       }
     }
   }
-  for (const g of Object.values(groups)) {
+  const sortAll = (g) => {
     for (const byKey of Object.values(g)) for (const key of Object.keys(byKey)) byKey[key].sort((x, y) => x - y);
+  };
+  for (const [name, g] of Object.entries(groups)) {
+    if (name === 'jobs') Object.values(g).forEach(sortAll);
+    else sortAll(g);
   }
   return groups;
 }
@@ -156,13 +167,18 @@ function percentile(sorted, v) {
 }
 
 // その試合の全員の成績（0〜100）と内訳。
-// reliable：ジョブが分かっていて、その役割の記録が十分にある（= 同じ役割の中の位置を出せた）
+// reliable：役割かジョブが分かっていて、比べる相手の記録が十分にある（= 同じ役割・ジョブの中の位置を出せた）
+// basis：何の中で比べたか（'job' 同じジョブ / 'role' 同じ役割 / 'all' 全員）
 export function scoreMatch(m, dist) {
   return m.players.map((p) => {
     const role = roleGroup(p.job, p.role);
     const outcome = outcomeOf(m, p);
-    const reliable = Boolean(role && (dist[role][outcome].dmg?.length ?? 0) >= MIN_ROLE_ROWS);
-    const group = dist[reliable ? role : 'unknown'][outcome];
+    const byJob = p.job ? dist.jobs?.[p.job]?.[outcome] : null;
+    const basis = (byJob?.dmg?.length ?? 0) >= MIN_JOB_ROWS ? 'job'
+      : role && (dist[role][outcome].dmg?.length ?? 0) >= MIN_ROLE_ROWS ? 'role'
+      : 'all';
+    const reliable = basis !== 'all';
+    const group = basis === 'job' ? byJob : dist[basis === 'role' ? role : 'unknown'][outcome];
     const parts = [];
     for (const [key, weight] of Object.entries(PERF_WEIGHTS)) {
       const pct = p[key] == null ? null : percentile(group[key], p[key]);
@@ -171,7 +187,7 @@ export function scoreMatch(m, dist) {
     }
     const wsum = parts.reduce((acc, x) => acc + x.weight, 0);
     const score = wsum ? parts.reduce((acc, x) => acc + x.weight * x.pct, 0) / wsum : null;
-    return { player: p, role: reliable ? role : 'unknown', outcome, reliable, score, parts, rows: group.dmg?.length ?? 0 };
+    return { player: p, role: reliable ? role : 'unknown', basis, outcome, reliable, score, parts, rows: group.dmg?.length ?? 0 };
   });
 }
 
