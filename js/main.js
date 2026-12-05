@@ -3,7 +3,7 @@ import { loadAll, addRecords, clearAll, setEdits } from './store.js';
 import { applyEdits, hasEdits, EDIT_KINDS } from './edits.js';
 import { MatchIndex } from './dedupe.js';
 import {
-  applyFilter, summary, groupBy, peerComparison,
+  applyFilter, summary, groupBy, peerComparison, chanceRange,
   buildPlayerHistory, buildDistribution, scoreMatch, selfScore, playerKey, selfKey, byTier,
   expectedWinRate, luckOf, luckBalance,
   PERF_WEIGHTS, SCORE_PRIOR, ROLE_LABELS, WINRATE_PRIOR, MIN_JOB_ROWS,
@@ -470,14 +470,19 @@ function renderStreaks(matches) {
     prev = m;
   }
   const groups = groupBy(matches, (m) => streakOf.get(m));
+  const all = summary(matches);
   const byKey = new Map(groups.map((g) => [g.key, g]));
   const rows = [];
   for (let k = -STREAK_CAP; k <= STREAK_CAP; k++) {
     const g = byKey.get(k);
     const label = streakLabel(k);
     const short = k === 0 ? '初戦' : `${Math.abs(k)}${k > 0 ? '勝' : '敗'}${Math.abs(k) === STREAK_CAP ? '〜' : ''}`;
+    const range = g ? chanceRange(g.n, all.winRate) : null;
+    const out = range != null && (g.winRate < range[0] || g.winRate > range[1]);
     rows.push(g
       ? {
+        range,
+        out,
         label,
         short,
         sub: `${g.n}試合`,
@@ -488,11 +493,11 @@ function renderStreaks(matches) {
         tip: [
           { value: f.pct(g.winRate), label: k === 0 ? '初戦の勝率' : `直前 ${label}のときの勝率` },
           { value: `${g.wins} 勝 ${g.n - g.wins} 敗`, label: g.n < STREAK_FEW ? '試合が少ないので参考程度' : '' },
+          { value: `${f.pct(range[0])}〜${f.pct(range[1])}`, label: out ? '偶然の範囲の外（偶然では出にくい差）' : '偶然の範囲（このくらいはぶれる）' },
         ],
       }
       : { label, short, sub: '0試合', shortSub: '0', value: 0, valueLabel: '', tip: [{ value: '—', label: 'まだ試合がありません' }] });
   }
-  const all = summary(matches);
   columnChart($('#streak-chart'), rows, {
     ref: matches.length ? all.winRate : null,
     refLabel: matches.length ? f.pct(all.winRate) : '',

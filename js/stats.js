@@ -401,3 +401,32 @@ export function peerComparison(matches) {
   }
   return { rows, usedMatches, peerSamples };
 }
+
+// ---------- 偶然の範囲 ----------
+
+// 勝率 p の試合を n 回、毎回独立にやったとき、勝率が入る範囲（真ん中の level 割）。
+// 「この棒の高さは、偶然でもこのくらいはぶれる」を見せるのに使う。二項分布をそのまま数える。
+export function chanceRange(n, p, level = 0.9) {
+  if (!n || p == null) return null;
+  const tail = (1 - level) / 2;
+  const logFact = [0];
+  for (let i = 1; i <= n; i++) logFact[i] = logFact[i - 1] + Math.log(i);
+  const pmf = (k) => {
+    if (p <= 0) return k === 0 ? 1 : 0;
+    if (p >= 1) return k === n ? 1 : 0;
+    return Math.exp(logFact[n] - logFact[k] - logFact[n - k] + k * Math.log(p) + (n - k) * Math.log(1 - p));
+  };
+  let lo = 0;
+  let hi = n;
+  let acc = 0;
+  for (let k = 0; k <= n; k++) {
+    acc += pmf(k);
+    if (acc > tail) { lo = k; break; }
+  }
+  acc = 0;
+  for (let k = n; k >= 0; k--) {
+    acc += pmf(k);
+    if (acc > tail) { hi = k; break; }
+  }
+  return [lo / n, hi / n];
+}

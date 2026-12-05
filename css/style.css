@@ -379,6 +379,8 @@ main {
 .chart .bar.pos { fill: var(--pos); }
 .chart .bar.neg { fill: var(--neg); }
 .chart .bar.few { opacity: 0.4; }
+.chart .range { stroke: var(--text); stroke-width: 1.5; opacity: 0.55; }
+.chart .value-label.out { font-weight: 700; fill: var(--text); }
 .chart .bar-row { cursor: default; outline: none; }
 .chart .bar-row:hover .bar, .chart .bar-row:focus .bar { opacity: 0.75; }
 .chart .bar-row:focus-visible .cat-label { text-decoration: underline; }

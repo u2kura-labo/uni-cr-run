@@ -290,6 +290,7 @@ function roundedBarLeft(x, y, w, hgt) {
 // rows: [{ label, short, sub, shortSub, value, valueLabel, few, tip }]
 //   sub：ラベルの下の小さい字（試合数など）。few：数が少ない棒を薄くする
 //   short / shortSub：幅が狭くてラベルが重なるときに使う短い書き方
+//   range：[下, 上]。偶然だけでも入る範囲を、棒のすぐ右の細い縦線で描く。棒の先がこの外に出たら out で目立たせる
 // opts: { ref, refLabel, refName, leftNote, rightNote, ariaLabel }
 //   refLabel / refName：基準線の右端の外に出す値と、その上の小さい名前（棒に重ならないように）
 export function columnChart(container, rows, opts = {}) {
@@ -322,7 +323,8 @@ export function columnChart(container, rows, opts = {}) {
     g.append(
       s('rect', { x: cx - band / 2, y: m.top, width: band, height: ih + 36, fill: 'transparent' }),
       s('rect', { x: cx - barW / 2, y: top, width: barW, height: Math.max(0, y(0) - top), rx: 3, class: `bar${r.few ? ' few' : ''}` }),
-      s('text', { x: cx, y: top - 6, class: 'value-label', 'text-anchor': 'middle' }, r.valueLabel ?? ''),
+      ...rangeMarks(r.range, cx + barW / 2 + 4, y),
+      s('text', { x: cx, y: top - 6, class: `value-label${r.out ? ' out' : ''}`, 'text-anchor': 'middle' }, r.valueLabel ?? ''),
       s('text', { x: cx, y: y(0) + 16, class: 'cat-label', 'text-anchor': 'middle' }, narrow ? r.short ?? r.label : r.label),
       s('text', { x: cx, y: y(0) + 31, class: 'tick', 'text-anchor': 'middle' }, (narrow ? r.shortSub ?? r.sub : r.sub) ?? ''),
     );
@@ -344,4 +346,16 @@ export function columnChart(container, rows, opts = {}) {
   if (opts.leftNote) svg.append(s('text', { x: m.left, y: height - 4, class: 'tick' }, opts.leftNote));
   if (opts.rightNote) svg.append(s('text', { x: m.left + iw, y: height - 4, class: 'tick', 'text-anchor': 'end' }, opts.rightNote));
   container.replaceChildren(svg);
+}
+
+// 偶然の範囲：縦線と上下の短い横線
+function rangeMarks(range, cx, y) {
+  if (!range) return [];
+  const [lo, hi] = range;
+  const cap = 3;
+  return [
+    s('line', { x1: cx, x2: cx, y1: y(hi), y2: y(lo), class: 'range' }),
+    s('line', { x1: cx - cap, x2: cx + cap, y1: y(hi), y2: y(hi), class: 'range' }),
+    s('line', { x1: cx - cap, x2: cx + cap, y1: y(lo), y2: y(lo), class: 'range' }),
+  ];
 }

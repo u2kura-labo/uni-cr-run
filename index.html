@@ -7,24 +7,24 @@
   <meta name="description" content="クリスタルコンフリクトの戦績ビューア。データはこのブラウザの中だけに保存されます。">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <!-- version:start（scripts/stamp.mjs が書く。手で直さない） -->
-  <link rel="stylesheet" href="css/style.css?v=45142a38d6">
+  <link rel="stylesheet" href="css/style.css?v=7f12bb9600">
   <script type="importmap">
   {
     "imports": {
-      "./js/charts.js": "./js/charts.js?v=68206a9896",
+      "./js/charts.js": "./js/charts.js?v=ec9e2bc1fa",
       "./js/dedupe.js": "./js/dedupe.js?v=fba9b1088b",
       "./js/dom.js": "./js/dom.js?v=1bd36d0bf0",
       "./js/edits.js": "./js/edits.js?v=99661c8c06",
       "./js/format.js": "./js/format.js?v=dfbfb7822f",
       "./js/jobs.js": "./js/jobs.js?v=88c7f3c28b",
-      "./js/main.js": "./js/main.js?v=f6ae57ba63",
+      "./js/main.js": "./js/main.js?v=94a51f0fa6",
       "./js/schema.js": "./js/schema.js?v=0c5d799517",
-      "./js/stats.js": "./js/stats.js?v=fa7a780c10",
+      "./js/stats.js": "./js/stats.js?v=c3f5f79bc0",
       "./js/store.js": "./js/store.js?v=15486ff49d"
     }
   }
   </script>
-  <script type="module" src="js/main.js?v=f6ae57ba63"></script>
+  <script type="module" src="js/main.js?v=94a51f0fa6"></script>
   <!-- version:end -->
 </head>
 <body>
@@ -145,7 +145,7 @@
             </section>
             <section class="card">
               <h2>連勝・連敗のあと</h2>
-              <p class="muted">その試合の直前に何連勝・何連敗していたかで分けた勝率。前の試合から 30 分以内に続けた試合の中で数え、間が空いたら「初戦」。薄い棒は 5 試合未満。</p>
+              <p class="muted">その試合の直前に何連勝・何連敗していたかで分けた勝率。前の試合から 30 分以内に続けた試合の中で数え、間が空いたら「初戦」。薄い棒は 5 試合未満。<br>棒の右の細い縦線は、勝ち負けが偶然だけで決まるとしたときに勝率が入る範囲（9 割）。棒の先がこの線より上か下に出ていたら、偶然では出にくい差（数字が太字になる）。</p>
               <div id="streak-chart" class="chart-box"></div>
               <div id="streak-table" class="table-scroll"></div>
             </section>
