@@ -229,6 +229,8 @@ export function buildPlayerHistory(matches, dist) {
       myWinRate,
       allyWinRate: ally.length ? allyWins / ally.length : null,
       enemyLossRate: enemy.length ? enemyLosses / enemy.length : null,
+      // 自分と当たった試合で、この人が勝った割合（味方なら自分の勝ち、敵なら自分の負け）。表示用で、スコアには使わない
+      theirWinRate: h.games.length ? (allyWins + enemyLosses) / h.games.length : null,
       allyScore,
       enemyScore,
       perf,
