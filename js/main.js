@@ -313,9 +313,10 @@ function renderKpis(matches) {
     stat('平均 与ダメージ', f.big(sum.avg.dmg)),
     stat('平均 与ヒール', f.big(sum.avg.heal)),
     stat('平均 移送時間', f.clock(sum.avg.crystal)),
-    luck ? stat('顔ぶれとのくいちがい',
-      `${luck.diff >= 0 ? '+' : ''}${Math.round(luck.diff * 100)} pt`,
-      `実際 ${f.pct(luck.actual)} / 顔ぶれからの見込み ${f.pct(luck.predicted)}（${luck.n} 試合）`) : null,
+    // PT運：味方と敵のメンバーから予想した勝率より、実際にどれだけ多く（少なく）勝てたか
+    luck ? stat('PT運',
+      `${luck.diff >= 0 ? '+' : ''}${Math.round(luck.diff * 100)}%`,
+      `勝率予想 ${f.pct(luck.predicted)} → 実際の勝率 ${f.pct(luck.actual)}（${luck.n} 試合）`) : null,
   );
 }
 
@@ -596,7 +597,7 @@ function scoreReasonRows(sc) {
   ].filter(Boolean);
 }
 
-// 顔ぶれからの見込みと、実際の結果のくいちがい
+// その試合のメンバーから予想した勝率と、実際の結果
 function forecastRow(m) {
   const expected = expectedWinRate(m, state.history);
   const luck = luckOf(expected, m.result);
@@ -609,7 +610,7 @@ function forecastRow(m) {
   },
     h('strong', {}, luck.label),
     h('span', { class: 'muted' },
-      `　この顔ぶれでの見込み ${f.pct(expected.rate)}（普段 ${f.pct(expected.base)}）・${luck.note}`),
+      `　勝率予想 ${f.pct(expected.rate)}（普段の勝率 ${f.pct(expected.base)}）・${luck.note}`),
   );
 }
 

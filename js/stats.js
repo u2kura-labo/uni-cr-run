@@ -319,21 +319,21 @@ export function luckOf(expected, result) {
   const won = result === 'win';
   const diff = (won ? 1 : 0) - expected.rate;
   if (expected.known < 3) {
-    return { diff, label: '判定できません', note: '顔ぶれの情報がまだ足りません', kind: 'unknown' };
+    return { diff, label: '判定できません', note: 'メンバーの情報がまだ足りません', kind: 'unknown' };
   }
   if (expected.rate >= 0.58) {
     return won
-      ? { diff, label: '順当な勝ち', note: '勝ちやすい顔ぶれでした', kind: 'expected' }
-      : { diff, label: '取りこぼし', note: '勝ちやすい顔ぶれなのに負けました', kind: 'bad' };
+      ? { diff, label: '順当な勝ち', note: '勝ちやすいメンバーでした', kind: 'expected' }
+      : { diff, label: '取りこぼし', note: '勝ちやすいメンバーなのに負けました', kind: 'bad' };
   }
   if (expected.rate <= 0.42) {
     return won
-      ? { diff, label: '拾った勝ち', note: '負けやすい顔ぶれでしたが勝ちました', kind: 'good' }
-      : { diff, label: '順当な負け', note: '負けやすい顔ぶれでした', kind: 'expected' };
+      ? { diff, label: '拾った勝ち', note: '負けやすいメンバーでしたが勝ちました', kind: 'good' }
+      : { diff, label: '順当な負け', note: '負けやすいメンバーでした', kind: 'expected' };
   }
   return won
-    ? { diff, label: '五分の勝ち', note: 'どちらに転んでもおかしくない顔ぶれでした', kind: 'even' }
-    : { diff, label: '五分の負け', note: 'どちらに転んでもおかしくない顔ぶれでした', kind: 'even' };
+    ? { diff, label: '五分の勝ち', note: 'どちらに転んでもおかしくないメンバーでした', kind: 'even' }
+    : { diff, label: '五分の負け', note: 'どちらに転んでもおかしくないメンバーでした', kind: 'even' };
 }
 
 // 全試合ぶんの「見込みと実際の差」。プラスなら顔ぶれの見込みより勝てている。
